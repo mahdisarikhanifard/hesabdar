@@ -1,17 +1,24 @@
-name: Build Hesabyar Pro Offline 1.10.7 Cheque Archive (verified source)
+name: Build Hesabyar Pro Offline 1.10.9 Smart Inbox
 
 on:
   workflow_dispatch:
+    inputs:
+      source_zip:
+        description: "Source ZIP stored in the repository root"
+        required: true
+        default: "Hesabyar_Pro_Offline_v1.10.9_Source.zip"
+        type: string
   push:
     paths:
-      - 'hesabyar_Pro_Offline_v1.10.7_ChequeArchive_Source.zip'
+      - "Hesabyar_Pro_Offline_v1.10.9_Source.zip"
+      - ".github/workflows/build-apk.yml"
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build and verify Hesabyar 1.10.7 Pro Cheque Archive
+    name: Build and verify Hesabyar 1.10.9
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -19,16 +26,66 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Select and validate source archive
+        id: source
+        shell: bash
+        env:
+          INPUT_SOURCE_ZIP: ${{ github.event.inputs.source_zip }}
+        run: |
+          set -euo pipefail
+          ZIP_FILE="${INPUT_SOURCE_ZIP:-Hesabyar_Pro_Offline_v1.10.9_Source.zip}"
+          if [[ "$ZIP_FILE" != *.zip || "$ZIP_FILE" == */* ]]; then
+            echo "::error::Source archive must be a ZIP file in the repository root."
+            exit 1
+          fi
+          if [[ ! -s "$GITHUB_WORKSPACE/$ZIP_FILE" ]]; then
+            echo "::error::Missing source archive: $ZIP_FILE. Upload Hesabyar_Pro_Offline_v1.10.9_Source.zip to the repository root."
+            exit 1
+          fi
+          echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Extract source and verify exact application version
+        shell: bash
+        env:
+          ZIP_FILE: ${{ steps.source.outputs.zip_file }}
+        run: |
+          set -euo pipefail
+          PROJECT="$RUNNER_TEMP/hesabyar-project"
+          mkdir -p "$PROJECT"
+          unzip -q "$GITHUB_WORKSPACE/$ZIP_FILE" -d "$PROJECT"
+
+          test -s "$PROJECT/settings.gradle"
+          test -s "$PROJECT/build.gradle"
+          test -s "$PROJECT/app/build.gradle"
+          test -s "$PROJECT/app/src/main/AndroidManifest.xml"
+          test -s "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
+          test -s "$PROJECT/app/src/main/java/com/example/hesabyar/BankSmsReceiver.java"
+          test -s "$PROJECT/app/src/main/java/com/example/hesabyar/BankNotificationListener.java"
+          test -s "$PROJECT/app/src/main/java/com/example/hesabyar/BankMessageClassifier.java"
+          test -s "$PROJECT/tests/BankMessageClassifierTest.java"
+
+          grep -q "namespace 'com.example.hesabyar'" "$PROJECT/app/build.gradle"
+          grep -q "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
+          grep -q 'versionCode 209' "$PROJECT/app/build.gradle"
+          grep -q "versionName '1.10.9-Pro-IntelligentInbox'" "$PROJECT/app/build.gradle"
+
+          grep -q 'BankMessageClassifier.isSmsCandidate' "$PROJECT/app/src/main/java/com/example/hesabyar/BankSmsReceiver.java"
+          grep -q 'BankMessageClassifier.isNotificationCandidate' "$PROJECT/app/src/main/java/com/example/hesabyar/BankNotificationListener.java"
+          grep -q 'BankMessageClassifier.isReviewCandidate' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
+
+          echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
+          echo "Validated source version: 1.10.9-Pro-IntelligentInbox (209)"
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
       - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.11.1'
+          gradle-version: "8.11.1"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -39,99 +96,16 @@ jobs:
           set -euo pipefail
           sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Extract and validate source ZIP
+      - name: Run bank message classifier regression tests
+        working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="$GITHUB_WORKSPACE/hesabyar_Pro_Offline_v1.10.7_ChequeArchive_Source.zip"
-
-          if [[ ! -s "$ZIP_FILE" ]]; then
-            echo "::error::Required source ZIP is missing: $ZIP_FILE"
-            exit 1
-          fi
-
-          mkdir -p "$RUNNER_TEMP/hesabyar-source"
-          unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/hesabyar-source"
-          PROJECT="$RUNNER_TEMP/hesabyar-source/hesabyar_src"
-
-          test -s "$PROJECT/settings.gradle"
-          test -s "$PROJECT/build.gradle"
-          test -s "$PROJECT/app/build.gradle"
-          test -s "$PROJECT/app/src/main/AndroidManifest.xml"
-          test -s "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          test -s "$PROJECT/app/src/main/java/com/example/hesabyar/BankSmsReceiver.java"
-          test -s "$PROJECT/app/src/main/java/com/example/hesabyar/BankNotificationListener.java"
-
-          require_file() {
-            if [[ -s "$1" ]]; then
-              echo "PASS: file exists: $1"
-            else
-              echo "::error::FAIL: required file missing or empty: $1"
-              exit 1
-            fi
-          }
-
-          require_fixed() {
-            if grep -qF -- "$1" "$2"; then
-              echo "PASS: content found in $2: $1"
-            else
-              echo "::error::FAIL: expected content not found in $2: $1"
-              exit 1
-            fi
-          }
-
-          require_file "$PROJECT/settings.gradle"
-          require_file "$PROJECT/build.gradle"
-          require_file "$PROJECT/app/build.gradle"
-          require_file "$PROJECT/app/src/main/AndroidManifest.xml"
-          require_file "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_file "$PROJECT/app/src/main/java/com/example/hesabyar/BankSmsReceiver.java"
-          require_file "$PROJECT/app/src/main/java/com/example/hesabyar/BankNotificationListener.java"
-
-          require_fixed "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
-          require_fixed 'versionCode 207' "$PROJECT/app/build.gradle"
-          require_fixed "versionName '1.10.7-Pro-ChequeArchive'" "$PROJECT/app/build.gradle"
-
-          require_fixed 'private long extractBankAmount(String text,String normalized)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private boolean isSaderatPosDebit(String text)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private java.util.ArrayList<String> bankNumericChoices' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private void chooseBankCandidateAmount' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private void showManualBankAmount' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private void finishBankCandidateAmount' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private void showChequeArchive()' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'همه موارد بایگانی' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private String archivedChequeSql()' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed "status IN ('پاس شد','واریز به حساب','برگشت'" "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'NOT (' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private boolean isArchivedChequeStatus(String status)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private String bankInboxSourceKey(String source,String raw)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private boolean bankNamesMatch(String accountBank,String detectedBank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private long bankBalance()' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private void separateAccountFromSharedGroup(String name)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'private boolean isSelectedBankAmountInToman(String raw,long amount)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'body.append("\n")' "$PROJECT/app/src/main/java/com/example/hesabyar/BankSmsReceiver.java"
-          require_fixed 'new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,labels)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-
-          require_fixed 'حساب‌یار پرو • نسخه ۱.۱۰.۷' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'android.permission.RECORD_AUDIO' "$PROJECT/app/src/main/AndroidManifest.xml"
-
-          require_file "$PROJECT/app/src/main/java/com/example/hesabyar/HesabyarVoiceWidgetProvider.java"
-          require_file "$PROJECT/app/src/main/res/layout/widget_voice_assistant.xml"
-          require_file "$PROJECT/app/src/main/res/xml/hesabyar_voice_widget_info.xml"
-          require_file "$PROJECT/app/src/main/res/values/strings.xml"
-          require_fixed 'android.permission.POST_NOTIFICATIONS' "$PROJECT/app/src/main/AndroidManifest.xml"
-          require_fixed 'ACTION_REVIEW_BANK_CANDIDATE' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'postReviewNotification' "$PROJECT/app/src/main/java/com/example/hesabyar/BankSmsReceiver.java"
-          require_fixed 'BankSmsReceiver.save(this, "اعلان"' "$PROJECT/app/src/main/java/com/example/hesabyar/BankNotificationListener.java"
-
-          require_fixed '.HesabyarVoiceWidgetProvider' "$PROJECT/app/src/main/AndroidManifest.xml"
-          require_fixed 'ACTION_WIDGET_VOICE' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          require_fixed 'AppWidgetManager.ACTION_APPWIDGET_UPDATE' "$PROJECT/app/src/main/java/com/example/hesabyar/HesabyarVoiceWidgetProvider.java"
-          require_fixed 'android:widgetCategory="home_screen"' "$PROJECT/app/src/main/res/xml/hesabyar_voice_widget_info.xml"
-
-          rsync -a --exclude="/.github/" "$PROJECT/" "$GITHUB_WORKSPACE/"
-          echo "PROJECT_DIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
-          echo "Source ZIP validated and extracted."
+          mkdir -p build/classifier-test
+          javac -encoding UTF-8 -d build/classifier-test \
+            app/src/main/java/com/example/hesabyar/BankMessageClassifier.java \
+            tests/BankMessageClassifierTest.java
+          java -cp build/classifier-test BankMessageClassifierTest
 
       - name: Download and bundle Persian Vosk model
         working-directory: ${{ env.PROJECT_DIR }}
@@ -141,71 +115,60 @@ jobs:
           MODEL_URL="https://alphacephei.com/vosk/models/vosk-model-small-fa-0.42.zip"
           MODEL_ZIP="$RUNNER_TEMP/vosk-model-small-fa-0.42.zip"
           MODEL_TEMP="$RUNNER_TEMP/vosk-fa-extracted"
-
           curl --fail --location --retry 4 --retry-delay 3 "$MODEL_URL" -o "$MODEL_ZIP"
           mkdir -p "$MODEL_TEMP"
           unzip -q "$MODEL_ZIP" -d "$MODEL_TEMP"
-
           MODEL_DIR="$(find "$MODEL_TEMP" -type f -path '*/am/final.mdl' -print -quit | sed 's#/am/final.mdl$##')"
-
           if [[ -z "$MODEL_DIR" ]]; then
-            echo "::error::The Persian Vosk archive did not contain am/final.mdl."
+            echo "::error::Persian Vosk model archive is invalid."
             exit 1
           fi
-
           test -s "$MODEL_DIR/am/final.mdl"
           test -d "$MODEL_DIR/graph"
           test -d "$MODEL_DIR/conf"
-
           if [[ ! -s "$MODEL_DIR/conf/model.conf" ]]; then
-            printf '%s\n' '--beam=13.0' '--lattice-beam=6.0' > "$MODEL_DIR/conf/model.conf"
+            printf '%s\\n' '--beam=13.0' '--lattice-beam=6.0' > "$MODEL_DIR/conf/model.conf"
           fi
-
-          printf '%s\n' 'hesabyar-vosk-fa-0.42-v1.10.7' > "$MODEL_DIR/uuid"
-
+          printf '%s\\n' 'hesabyar-vosk-fa-0.42-v1.10.9' > "$MODEL_DIR/uuid"
           rm -rf app/src/main/assets/model-fa
           mkdir -p app/src/main/assets
           cp -a "$MODEL_DIR" app/src/main/assets/model-fa
-
           test -s app/src/main/assets/model-fa/uuid
           test -s app/src/main/assets/model-fa/am/final.mdl
-          test -s app/src/main/assets/model-fa/conf/model.conf
-          test -d app/src/main/assets/model-fa/graph
-
-          echo "Persian Vosk model files: $(find app/src/main/assets/model-fa -type f | wc -l)"
-          du -sh app/src/main/assets/model-fa
 
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: gradle --no-daemon clean assembleDebug --stacktrace
 
-      - name: Verify APK and embedded Persian voice assets
+      - name: Verify APK version and Persian voice assets
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
-
           test -s "$APK"
           unzip -Z1 "$APK" | grep -Fx 'assets/model-fa/uuid'
           unzip -Z1 "$APK" | grep -Fx 'assets/model-fa/am/final.mdl'
           unzip -Z1 "$APK" | grep -Fx 'assets/model-fa/conf/model.conf'
-
           COUNT="$(unzip -Z1 "$APK" | grep -c '^assets/model-fa/' || true)"
-          echo "Embedded Persian Vosk asset entries: $COUNT"
-
           if [[ "$COUNT" -lt 10 ]]; then
             echo "::error::APK contains too few Persian Vosk model assets."
             exit 1
           fi
+          if command -v apkanalyzer >/dev/null 2>&1; then
+            apkanalyzer manifest application-id "$APK" | grep -Fx 'com.example.hesabyarpro'
+            apkanalyzer manifest version-code "$APK" | grep -Fx '209'
+            apkanalyzer manifest version-name "$APK" | grep -Fx '1.10.9-Pro-IntelligentInbox'
+          fi
+          mkdir -p release
+          cp "$APK" release/Hesabyar_Pro_Offline_v1.10.9.apk
+          ls -lh release/Hesabyar_Pro_Offline_v1.10.9.apk
 
-          ls -lh "$APK"
-
-      - name: Upload installable APK
+      - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: hesabyar-pro-offline-v1.10.7-cheque-archive-apk
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          name: Hesabyar-Pro-Offline-1.10.9-SmartInbox-APK
+          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.10.9.apk
           if-no-files-found: error
           retention-days: 30
