@@ -11,7 +11,6 @@ on:
   push:
     paths:
       - "Hesabyar_Pro_Offline_v1.10.9_Source.zip"
-      - ".github/workflows/build-apk.yml"
 
 permissions:
   contents: read
