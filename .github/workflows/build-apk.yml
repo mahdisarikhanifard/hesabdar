@@ -169,10 +169,15 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$BUILD_TOOLS/apksigner" ]]; then
+            echo "::error::Android apksigner was not installed at $BUILD_TOOLS/apksigner"
+            exit 1
+          fi
           APK="app/build/outputs/apk/debug/app-debug.apk"
           SIGNED="app/build/outputs/apk/debug/app-release-signed.apk"
-          apksigner sign --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$SIGNED" "$APK"
-          apksigner verify --verbose "$SIGNED"
+          "$BUILD_TOOLS/apksigner" sign --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$SIGNED" "$APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$SIGNED"
           mv "$SIGNED" "$APK"
 
       - name: Verify APK version and Persian voice assets
