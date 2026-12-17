@@ -1,4 +1,4 @@
-name: Build Hesabyar Pro Offline 1.11.0 Books BlueBank
+name: Build Hesabyar Pro Offline 1.11.1 Books BlueBank
 
 on:
   workflow_dispatch:
@@ -6,18 +6,18 @@ on:
       source_zip:
         description: "Source ZIP stored in the repository root"
         required: true
-        default: "Hesabyar_Pro_Offline_v1.11.0_Source.zip"
+        default: "Hesabyar_Pro_Offline_v1.11.1_Source.zip"
         type: string
   push:
     paths:
-      - "Hesabyar_Pro_Offline_v1.11.0_Source.zip"
+      - "Hesabyar_Pro_Offline_v1.11.1_Source.zip"
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build and verify Hesabyar 1.11.0
+    name: Build and verify Hesabyar 1.11.1
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -32,13 +32,13 @@ jobs:
           INPUT_SOURCE_ZIP: ${{ github.event.inputs.source_zip }}
         run: |
           set -euo pipefail
-          ZIP_FILE="${INPUT_SOURCE_ZIP:-Hesabyar_Pro_Offline_v1.11.0_Source.zip}"
+          ZIP_FILE="${INPUT_SOURCE_ZIP:-Hesabyar_Pro_Offline_v1.11.1_Source.zip}"
           if [[ "$ZIP_FILE" != *.zip || "$ZIP_FILE" == */* ]]; then
             echo "::error::Source archive must be a ZIP file in the repository root."
             exit 1
           fi
           if [[ ! -s "$GITHUB_WORKSPACE/$ZIP_FILE" ]]; then
-            echo "::error::Missing source archive: $ZIP_FILE. Upload Hesabyar_Pro_Offline_v1.11.0_Source.zip to the repository root."
+            echo "::error::Missing source archive: $ZIP_FILE. Upload Hesabyar_Pro_Offline_v1.11.1_Source.zip to the repository root."
             exit 1
           fi
           echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
@@ -65,15 +65,17 @@ jobs:
 
           grep -q "namespace 'com.example.hesabyar'" "$PROJECT/app/build.gradle"
           grep -q "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
-          grep -q 'versionCode 210' "$PROJECT/app/build.gradle"
-          grep -q "versionName '1.11.0-Pro-Books-BlueBank'" "$PROJECT/app/build.gradle"
+          grep -q 'versionCode 211' "$PROJECT/app/build.gradle"
+          grep -q "versionName '1.11.1-Pro-Export-AccountMatch'" "$PROJECT/app/build.gradle"
+          grep -q 'account_number TEXT' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
+          grep -q "versionName '1.11.1-Pro-Export-AccountMatch'" "$PROJECT/app/build.gradle"
 
           grep -q 'BankMessageClassifier.isSmsCandidate' "$PROJECT/app/src/main/java/com/example/hesabyar/BankSmsReceiver.java"
           grep -q 'BankMessageClassifier.isNotificationCandidate' "$PROJECT/app/src/main/java/com/example/hesabyar/BankNotificationListener.java"
           grep -q 'BankMessageClassifier.isReviewCandidate' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
 
           echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
-          echo "Validated source version: 1.11.0-Pro-Books-BlueBank (210)"
+          echo "Validated source version: 1.11.1-Pro-Export-AccountMatch (210)"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -128,7 +130,7 @@ jobs:
           if [[ ! -s "$MODEL_DIR/conf/model.conf" ]]; then
             printf '%s\\n' '--beam=13.0' '--lattice-beam=6.0' > "$MODEL_DIR/conf/model.conf"
           fi
-          printf '%s\\n' 'hesabyar-vosk-fa-0.42-v1.11.0' > "$MODEL_DIR/uuid"
+          printf '%s\\n' 'hesabyar-vosk-fa-0.42-v1.11.1' > "$MODEL_DIR/uuid"
           rm -rf app/src/main/assets/model-fa
           mkdir -p app/src/main/assets
           cp -a "$MODEL_DIR" app/src/main/assets/model-fa
@@ -158,16 +160,16 @@ jobs:
           if command -v apkanalyzer >/dev/null 2>&1; then
             apkanalyzer manifest application-id "$APK" | grep -Fx 'com.example.hesabyarpro'
             apkanalyzer manifest version-code "$APK" | grep -Fx '210'
-            apkanalyzer manifest version-name "$APK" | grep -Fx '1.11.0-Pro-Books-BlueBank'
+            apkanalyzer manifest version-name "$APK" | grep -Fx '1.11.1-Pro-Export-AccountMatch'
           fi
           mkdir -p release
-          cp "$APK" release/Hesabyar_Pro_Offline_v1.11.0.apk
-          ls -lh release/Hesabyar_Pro_Offline_v1.11.0.apk
+          cp "$APK" release/Hesabyar_Pro_Offline_v1.11.1.apk
+          ls -lh release/Hesabyar_Pro_Offline_v1.11.1.apk
 
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hesabyar-Pro-Offline-1.11.0-Books-BlueBank-APK
-          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.0.apk
+          name: Hesabyar-Pro-Offline-1.11.1-Account-Match-APK
+          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.1.apk
           if-no-files-found: error
           retention-days: 30
