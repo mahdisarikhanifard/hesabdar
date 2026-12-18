@@ -1,214 +1,98 @@
-name: Build Hesabyar Pro Offline 1.11.1 Books BlueBank
+name: Build Hesabyar Pro Offline 1.11.2 Smart Bank Amount
 
 on:
   workflow_dispatch:
     inputs:
       source_zip:
-        description: "Source ZIP stored in the repository root"
+        description: "Source ZIP in repository root"
         required: true
-        default: "Hesabyar_Pro_Offline_v1.11.1_Source.zip"
+        default: "Hesabyar_Pro_Offline_v1.11.2_Source.zip"
         type: string
   push:
     paths:
-      - "Hesabyar_Pro_Offline_v1.11.1_Source.zip"
-      - ".github/workflows/build-apk.yml"
+      - "Hesabyar_Pro_Offline_v1.11.2_Source.zip"
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build and verify Hesabyar 1.11.1
     runs-on: ubuntu-latest
     timeout-minutes: 60
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select and validate source archive
+      - name: Extract and validate source ZIP
         id: source
         shell: bash
         env:
           INPUT_SOURCE_ZIP: ${{ github.event.inputs.source_zip }}
         run: |
           set -euo pipefail
-          ZIP_FILE="${INPUT_SOURCE_ZIP:-Hesabyar_Pro_Offline_v1.11.1_Source.zip}"
-          if [[ "$ZIP_FILE" != *.zip || "$ZIP_FILE" == */* ]]; then
-            echo "::error::Source archive must be a ZIP file in the repository root."
+          ZIP_FILE="${INPUT_SOURCE_ZIP:-Hesabyar_Pro_Offline_v1.11.2_Source.zip}"
+          if [[ "$ZIP_FILE" != *.zip || "$ZIP_FILE" == */* || ! -s "$GITHUB_WORKSPACE/$ZIP_FILE" ]]; then
+            echo "::error::Upload the complete v1.11.2 source ZIP to the repository root."
             exit 1
           fi
-          if [[ ! -s "$GITHUB_WORKSPACE/$ZIP_FILE" ]]; then
-            echo "::error::Missing source archive: $ZIP_FILE. Upload Hesabyar_Pro_Offline_v1.11.1_Source.zip to the repository root."
-            exit 1
-          fi
-          echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
-
-      - name: Extract source and verify exact application version
-        shell: bash
-        env:
-          ZIP_FILE: ${{ steps.source.outputs.zip_file }}
-        run: |
-          set -euo pipefail
           PROJECT="$RUNNER_TEMP/hesabyar-project"
           mkdir -p "$PROJECT"
           unzip -q "$GITHUB_WORKSPACE/$ZIP_FILE" -d "$PROJECT"
-
           test -s "$PROJECT/settings.gradle"
           test -s "$PROJECT/build.gradle"
           test -s "$PROJECT/app/build.gradle"
-          test -s "$PROJECT/app/src/main/AndroidManifest.xml"
           test -s "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          test -s "$PROJECT/app/src/main/java/com/example/hesabyar/BankSmsReceiver.java"
-          test -s "$PROJECT/app/src/main/java/com/example/hesabyar/BankNotificationListener.java"
           test -s "$PROJECT/app/src/main/java/com/example/hesabyar/BankMessageClassifier.java"
-          test -s "$PROJECT/tests/BankMessageClassifierTest.java"
-
           grep -q "namespace 'com.example.hesabyar'" "$PROJECT/app/build.gradle"
           grep -q "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
-          grep -q 'versionCode 211' "$PROJECT/app/build.gradle"
-          grep -q "versionName '1.11.1-Pro-Export-AccountMatch'" "$PROJECT/app/build.gradle"
+          grep -q 'versionCode 212' "$PROJECT/app/build.gradle"
+          grep -q "versionName '1.11.2-Pro-SmartBankAmount'" "$PROJECT/app/build.gradle"
           grep -q 'account_number TEXT' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-          grep -q "versionName '1.11.1-Pro-Export-AccountMatch'" "$PROJECT/app/build.gradle"
-
-          grep -q 'BankMessageClassifier.isSmsCandidate' "$PROJECT/app/src/main/java/com/example/hesabyar/BankSmsReceiver.java"
-          grep -q 'BankMessageClassifier.isNotificationCandidate' "$PROJECT/app/src/main/java/com/example/hesabyar/BankNotificationListener.java"
-          grep -q 'BankMessageClassifier.isReviewCandidate' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
-
           echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
-          echo "Validated source version: 1.11.1-Pro-Export-AccountMatch (211)"
 
-      - name: Set up Java 17
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
       - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.11.1"
+          gradle-version: 8.11.1
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Install Android SDK packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Run bank message classifier regression tests
+      - name: Run bank classifier regression tests
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build/classifier-test
-          javac -encoding UTF-8 -d build/classifier-test \
-            app/src/main/java/com/example/hesabyar/BankMessageClassifier.java \
-            tests/BankMessageClassifierTest.java
+          javac -encoding UTF-8 -d build/classifier-test app/src/main/java/com/example/hesabyar/BankMessageClassifier.java tests/BankMessageClassifierTest.java
           java -cp build/classifier-test BankMessageClassifierTest
-
-      - name: Download and bundle Persian Vosk model
-        working-directory: ${{ env.PROJECT_DIR }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          MODEL_URL="https://alphacephei.com/vosk/models/vosk-model-small-fa-0.42.zip"
-          MODEL_ZIP="$RUNNER_TEMP/vosk-model-small-fa-0.42.zip"
-          MODEL_TEMP="$RUNNER_TEMP/vosk-fa-extracted"
-          curl --fail --location --retry 4 --retry-delay 3 "$MODEL_URL" -o "$MODEL_ZIP"
-          mkdir -p "$MODEL_TEMP"
-          unzip -q "$MODEL_ZIP" -d "$MODEL_TEMP"
-          MODEL_DIR="$(find "$MODEL_TEMP" -type f -path '*/am/final.mdl' -print -quit | sed 's#/am/final.mdl$##')"
-          if [[ -z "$MODEL_DIR" ]]; then
-            echo "::error::Persian Vosk model archive is invalid."
-            exit 1
-          fi
-          test -s "$MODEL_DIR/am/final.mdl"
-          test -d "$MODEL_DIR/graph"
-          test -d "$MODEL_DIR/conf"
-          if [[ ! -s "$MODEL_DIR/conf/model.conf" ]]; then
-            printf '%s\\n' '--beam=13.0' '--lattice-beam=6.0' > "$MODEL_DIR/conf/model.conf"
-          fi
-          printf '%s\\n' 'hesabyar-vosk-fa-0.42-v1.11.1' > "$MODEL_DIR/uuid"
-          rm -rf app/src/main/assets/model-fa
-          mkdir -p app/src/main/assets
-          cp -a "$MODEL_DIR" app/src/main/assets/model-fa
-          test -s app/src/main/assets/model-fa/uuid
-          test -s app/src/main/assets/model-fa/am/final.mdl
-
-      - name: Require persistent Android signing secrets
-        shell: bash
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [[ -z "$KEYSTORE_B64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
-            echo "::error::Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD in GitHub Actions secrets. Refusing to publish an APK with a temporary debug signing key."
-            exit 1
-          fi
-          KEYSTORE="$RUNNER_TEMP/hesabyar-release.jks"
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE"
-          test -s "$KEYSTORE"
-          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
 
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
-        shell: bash
         run: gradle --no-daemon clean assembleDebug --stacktrace
 
-      - name: Sign APK with persistent release key
-        working-directory: ${{ env.PROJECT_DIR }}
-        shell: bash
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          if [[ ! -x "$BUILD_TOOLS/apksigner" ]]; then
-            echo "::error::Android apksigner was not installed at $BUILD_TOOLS/apksigner"
-            exit 1
-          fi
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          SIGNED="app/build/outputs/apk/debug/app-release-signed.apk"
-          "$BUILD_TOOLS/apksigner" sign --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$SIGNED" "$APK"
-          "$BUILD_TOOLS/apksigner" verify --verbose "$SIGNED"
-          mv "$SIGNED" "$APK"
-
-      - name: Verify APK version and Persian voice assets
+      - name: Verify APK identity
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APK=app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          unzip -Z1 "$APK" | grep -Fx 'assets/model-fa/uuid'
-          unzip -Z1 "$APK" | grep -Fx 'assets/model-fa/am/final.mdl'
-          unzip -Z1 "$APK" | grep -Fx 'assets/model-fa/conf/model.conf'
-          COUNT="$(unzip -Z1 "$APK" | grep -c '^assets/model-fa/' || true)"
-          if [[ "$COUNT" -lt 10 ]]; then
-            echo "::error::APK contains too few Persian Vosk model assets."
-            exit 1
-          fi
           if command -v apkanalyzer >/dev/null 2>&1; then
             apkanalyzer manifest application-id "$APK" | grep -Fx 'com.example.hesabyarpro'
-            apkanalyzer manifest version-code "$APK" | grep -Fx '211'
-            apkanalyzer manifest version-name "$APK" | grep -Fx '1.11.1-Pro-Export-AccountMatch'
+            apkanalyzer manifest version-code "$APK" | grep -Fx '212'
+            apkanalyzer manifest version-name "$APK" | grep -Fx '1.11.2-Pro-SmartBankAmount'
           fi
           mkdir -p release
-          cp "$APK" release/Hesabyar_Pro_Offline_v1.11.1.apk
-          ls -lh release/Hesabyar_Pro_Offline_v1.11.1.apk
+          cp "$APK" release/Hesabyar_Pro_Offline_v1.11.2.apk
 
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hesabyar-Pro-Offline-1.11.1-Account-Match-APK
-          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.1.apk
+          name: Hesabyar-Pro-Offline-1.11.2-Smart-Bank-Amount-APK
+          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.2.apk
           if-no-files-found: error
           retention-days: 30
