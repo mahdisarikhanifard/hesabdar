@@ -1,4 +1,4 @@
-name: Build Hesabyar Pro Offline 1.11.2 Smart Bank Amount
+name: Build Hesabyar Pro Offline 1.11.3 Blue Bank Account Picker
 
 on:
   workflow_dispatch:
@@ -6,13 +6,13 @@ on:
       source_zip:
         description: "Source ZIP in repository root"
         required: true
-        default: "Hesabyar_Pro_Offline_v1.11.2_Source.zip"
+        default: "Hesabyar_Pro_Offline_v1.11.3_Source.zip"
         type: string
   push:
     branches:
       - main
     paths:
-      - "Hesabyar_Pro_Offline_v1.11.2_Source.zip"
+      - "Hesabyar_Pro_Offline_v1.11.3_Source.zip"
       - ".github/workflows/build-apk.yml"
 
 permissions:
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify Hesabyar 1.11.2
+    name: Build and verify Hesabyar 1.11.3
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -34,9 +34,9 @@ jobs:
           INPUT_SOURCE_ZIP: ${{ github.event.inputs.source_zip }}
         run: |
           set -euo pipefail
-          ZIP_FILE="${INPUT_SOURCE_ZIP:-Hesabyar_Pro_Offline_v1.11.2_Source.zip}"
+          ZIP_FILE="${INPUT_SOURCE_ZIP:-Hesabyar_Pro_Offline_v1.11.3_Source.zip}"
           if [[ "$ZIP_FILE" != *.zip || "$ZIP_FILE" == */* || ! -s "$GITHUB_WORKSPACE/$ZIP_FILE" ]]; then
-            echo "::error::Upload the complete v1.11.2 source ZIP to the repository root."
+            echo "::error::Upload the complete v1.11.3 source ZIP to the repository root."
             exit 1
           fi
           PROJECT="$RUNNER_TEMP/hesabyar-project"
@@ -49,8 +49,8 @@ jobs:
           test -s "$PROJECT/app/src/main/java/com/example/hesabyar/BankMessageClassifier.java"
           grep -q "namespace 'com.example.hesabyar'" "$PROJECT/app/build.gradle"
           grep -q "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
-          grep -q 'versionCode 212' "$PROJECT/app/build.gradle"
-          grep -q "versionName '1.11.2-Pro-SmartBankAmount'" "$PROJECT/app/build.gradle"
+          grep -q 'versionCode 213' "$PROJECT/app/build.gradle"
+          grep -q "versionName '1.11.3-Pro-BlueBankAccountPicker'" "$PROJECT/app/build.gradle"
           grep -q 'account_number TEXT' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
 
@@ -99,7 +99,7 @@ jobs:
           if [[ ! -s "$MODEL_DIR/conf/model.conf" ]]; then
             printf '%s\\n' '--beam=13.0' '--lattice-beam=6.0' > "$MODEL_DIR/conf/model.conf"
           fi
-          printf '%s\\n' 'hesabyar-vosk-fa-0.42-v1.11.2' > "$MODEL_DIR/uuid"
+          printf '%s\\n' 'hesabyar-vosk-fa-0.42-v1.11.3' > "$MODEL_DIR/uuid"
           rm -rf app/src/main/assets/model-fa
           mkdir -p app/src/main/assets
           cp -a "$MODEL_DIR" app/src/main/assets/model-fa
@@ -158,14 +158,14 @@ jobs:
           test -n "$APKANALYZER" && test -x "$APKANALYZER"
           "$APKANALYZER" manifest application-id "$APK" | grep -Fx 'com.example.hesabyarpro'
           "$APKANALYZER" manifest version-code "$APK" | grep -Fx '212'
-          "$APKANALYZER" manifest version-name "$APK" | grep -Fx '1.11.2-Pro-SmartBankAmount'
+          "$APKANALYZER" manifest version-name "$APK" | grep -Fx '1.11.3-Pro-BlueBankAccountPicker'
           mkdir -p release
-          cp "$APK" release/Hesabyar_Pro_Offline_v1.11.2.apk
+          cp "$APK" release/Hesabyar_Pro_Offline_v1.11.3.apk
 
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hesabyar-Pro-Offline-1.11.2-Smart-Bank-Amount-APK
-          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.2.apk
+          name: Hesabyar-Pro-Offline-1.11.3-Blue-Bank-Account-Picker-APK
+          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.3.apk
           if-no-files-found: error
           retention-days: 30
