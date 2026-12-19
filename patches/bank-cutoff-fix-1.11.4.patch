@@ -8,14 +8,15 @@
 -            String chosenKey=statementDateKey(jalaliDate(when));if(chosenKey.isEmpty()||chosenKey.compareTo(accountCutoff)<0){toast("تراکنش قبل از تاریخ معرفی بانک در نرم‌افزار است و اجازه ثبت ندارد.");return;}
 +            String accountCutoff=bankImportCutoff(targetBook,selectedBank);
 +            if(accountCutoff.isEmpty()){
++                final String bankForCutoff=selectedBank;
 +                Calendar initial=Calendar.getInstance();
 +                new DatePickerDialog(this,(picker,year,month,day)->{
 +                    Calendar picked=Calendar.getInstance();picked.set(year,month,day,12,0,0);
 +                    String cutoffSaved=statementDateKey(jalaliDate(picked.getTimeInMillis()));
 +                    if(cutoffSaved.isEmpty()){toast("تاریخ انتخاب‌شده معتبر نیست.");return;}
-+                    String canonicalBank=canonicalBankImportName(selectedBank);
++                    String canonicalBank=canonicalBankImportName(bankForCutoff);
 +                    getPreferences(0).edit().putString("bank_import_cutoff_"+targetBook+"_"+canonicalBank,cutoffSaved).apply();
-+                    toast("تاریخ شروع مجاز بانک «"+selectedBank+"» ذخیره شد؛ ثبت تراکنش دوباره بررسی می‌شود.");
++                    toast("تاریخ شروع مجاز بانک «"+bankForCutoff+"» ذخیره شد؛ ثبت تراکنش دوباره بررسی می‌شود.");
 +                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
 +                },initial.get(Calendar.YEAR),initial.get(Calendar.MONTH),initial.get(Calendar.DAY_OF_MONTH)).show();
 +                toast("برای این بانک تاریخ شروع ثبت نشده است؛ ابتدا تاریخ شروع مجاز را انتخاب کن.");return;
