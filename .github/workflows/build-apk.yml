@@ -157,7 +157,7 @@ jobs:
           APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer -print -quit)"
           test -n "$APKANALYZER" && test -x "$APKANALYZER"
           "$APKANALYZER" manifest application-id "$APK" | grep -Fx 'com.example.hesabyarpro'
-          "$APKANALYZER" manifest version-code "$APK" | grep -Fx '212'
+          "$APKANALYZER" manifest version-code "$APK" | grep -Fx '213'
           "$APKANALYZER" manifest version-name "$APK" | grep -Fx '1.11.3-Pro-BlueBankAccountPicker'
           mkdir -p release
           cp "$APK" release/Hesabyar_Pro_Offline_v1.11.3.apk
