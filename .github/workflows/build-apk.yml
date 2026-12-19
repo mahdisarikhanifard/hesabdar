@@ -80,21 +80,81 @@ jobs:
           javac -encoding UTF-8 -d build/classifier-test app/src/main/java/com/example/hesabyar/BankMessageClassifier.java tests/BankMessageClassifierTest.java
           java -cp build/classifier-test BankMessageClassifierTest
 
+      - name: Download and bundle Persian Vosk model
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          MODEL_URL="https://alphacephei.com/vosk/models/vosk-model-small-fa-0.42.zip"
+          MODEL_ZIP="$RUNNER_TEMP/vosk-model-small-fa-0.42.zip"
+          MODEL_TEMP="$RUNNER_TEMP/vosk-fa-extracted"
+          curl --fail --location --retry 4 --retry-delay 3 "$MODEL_URL" -o "$MODEL_ZIP"
+          mkdir -p "$MODEL_TEMP"
+          unzip -q "$MODEL_ZIP" -d "$MODEL_TEMP"
+          MODEL_DIR="$(find "$MODEL_TEMP" -type f -path '*/am/final.mdl' -print -quit | sed 's#/am/final.mdl$##')"
+          test -n "$MODEL_DIR"
+          test -s "$MODEL_DIR/am/final.mdl"
+          test -d "$MODEL_DIR/graph"
+          test -d "$MODEL_DIR/conf"
+          if [[ ! -s "$MODEL_DIR/conf/model.conf" ]]; then
+            printf '%s\\n' '--beam=13.0' '--lattice-beam=6.0' > "$MODEL_DIR/conf/model.conf"
+          fi
+          printf '%s\\n' 'hesabyar-vosk-fa-0.42-v1.11.2' > "$MODEL_DIR/uuid"
+          rm -rf app/src/main/assets/model-fa
+          mkdir -p app/src/main/assets
+          cp -a "$MODEL_DIR" app/src/main/assets/model-fa
+          test -s app/src/main/assets/model-fa/uuid
+          test -s app/src/main/assets/model-fa/am/final.mdl
+
+      - name: Require persistent Android signing secrets
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_B64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::Missing Android signing secrets. Configure the four existing signing secrets in GitHub Actions."
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/hesabyar-release.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon clean assembleDebug --stacktrace
 
-      - name: Verify APK identity
+      - name: Sign APK with persistent release key
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          SIGNED="app/build/outputs/apk/debug/app-release-signed.apk"
+          "$BUILD_TOOLS/apksigner" sign --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$SIGNED" "$APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$SIGNED"
+          mv "$SIGNED" "$APK"
+
+      - name: Verify APK identity and Persian voice assets
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
           set -euo pipefail
           APK=app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          APKANALYZER="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
-          if [[ ! -x "$APKANALYZER" ]]; then
-            APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer -print -quit)"
-          fi
+          unzip -Z1 "$APK" | grep -Fx 'assets/model-fa/uuid'
+          unzip -Z1 "$APK" | grep -Fx 'assets/model-fa/am/final.mdl'
+          unzip -Z1 "$APK" | grep -Fx 'assets/model-fa/conf/model.conf'
+          APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer -print -quit)"
           test -n "$APKANALYZER" && test -x "$APKANALYZER"
           "$APKANALYZER" manifest application-id "$APK" | grep -Fx 'com.example.hesabyarpro'
           "$APKANALYZER" manifest version-code "$APK" | grep -Fx '212'
