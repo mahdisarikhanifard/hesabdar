@@ -22,6 +22,21 @@
 +                toast("برای این بانک تاریخ شروع ثبت نشده است؛ ابتدا تاریخ شروع مجاز را انتخاب کن.");return;
 +            }
 +            String chosenKey=statementDateKey(jalaliDate(when));if(chosenKey.isEmpty()||chosenKey.compareTo(accountCutoff)<0){toast("تراکنش قبل از تاریخ شروع مجاز بانک در نرم‌افزار است و اجازه ثبت ندارد.");return;}
+@@ -3463,0 +3463,12 @@
++    private String canonicalBankImportName(String bank){
++        if(bank==null)return "";String normalized=normalizeBankText(bank);
++        return (normalized.contains("بلو")||normalized.contains("blubank"))?"سامان":bank.trim();
++    }
++    private String bankImportCutoff(String book,String bank){
++        if(bank==null||bank.trim().isEmpty()||book==null||book.trim().isEmpty())return "";
++        String canonical=canonicalBankImportName(bank);
++        String override=getPreferences(0).getString("bank_import_cutoff_"+book+"_"+canonical,"");
++        if(override.matches("\\d{8}"))return override;
++        SQLiteDatabase r=db.getReadableDatabase();long cutoff=0;
++        Cursor c=r.rawQuery("SELECT MIN(created_at) FROM accounts WHERE book=? AND bank_name=? AND enabled=1 AND created_at>0",new String[]{book,canonical});
++        if(c.moveToFirst()&&!c.isNull(0))cutoff=c.getLong(0);c.close();
++        return cutoff>0?statementDateKey(jalaliDate(cutoff)):"";
++    }
 @@ -3464,7 +3477,9 @@
 -    private String bankImportCutoff(String bank){
 -        // Blue Bank belongs to Bank Saman; use the Saman cutoff for either label.
