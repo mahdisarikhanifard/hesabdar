@@ -48,7 +48,7 @@ jobs:
           test -s "$PROJECT/app/build.gradle"
           test -s "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           test -s "$PROJECT/app/src/main/java/com/example/hesabyar/BankMessageClassifier.java"
-          git -C "$GITHUB_WORKSPACE" apply "$GITHUB_WORKSPACE/patches/bank-cutoff-fix-1.11.4.patch"
+          patch -d "$PROJECT" -p1 < "$GITHUB_WORKSPACE/patches/bank-cutoff-fix-1.11.4.patch"
           grep -q "namespace 'com.example.hesabyar'" "$PROJECT/app/build.gradle"
           grep -q "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
           grep -q 'versionCode 214' "$PROJECT/app/build.gradle"
