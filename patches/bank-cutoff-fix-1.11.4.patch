@@ -1,15 +1,9 @@
 --- a/app/src/main/java/com/example/hesabyar/MainActivity.java
 +++ b/app/src/main/java/com/example/hesabyar/MainActivity.java
-@@ -2463,7 +2463,7 @@
-         TextView cutoffButton=text("تنظیم تاریخ شروع مجاز برای این بانک",14,GREEN,true);cutoffButton.setPadding(0,dp(10),0,dp(10));box.addView(cutoffButton);
-         Runnable updateCutoffLabel=()->{String b=String.valueOf(spinner.getSelectedItem());String k=bankImportCutoff(b);cutoffButton.setText(k.isEmpty()?"⚠ تاریخ شروع مشخص نیست؛ برای تعیین آن لمس کن":"تاریخ شروع مجاز تراکنش‌ها: "+k.substring(0,4)+"/"+k.substring(4,6)+"/"+k.substring(6,8)+"  (برای تغییر لمس کن)");};
-         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){@Override public void onItemSelected(AdapterView<?> parent,View view,int position,long itemId){updateCutoffLabel.run();}@Override public void onNothingSelected(AdapterView<?> parent){}});
+@@ -2466 +2466 @@
 -        cutoffButton.setOnClickListener(v->{String b=String.valueOf(spinner.getSelectedItem());String k=bankImportCutoff(b);Calendar initial=Calendar.getInstance();if(k.matches("\\d{8}")){try{initial.setTimeInMillis(statementDateMillis(k.substring(0,4)+"/"+k.substring(4,6)+"/"+k.substring(6,8)));}catch(Exception ignored){}}new DatePickerDialog(this,(picker,year,month,day)->{Calendar picked=Calendar.getInstance();picked.set(year,month,day,12,0,0);String cutoffSaved=statementDateKey(jalaliDate(picked.getTimeInMillis()));if(cutoffSaved.isEmpty()){toast("تاریخ انتخاب‌شده معتبر نیست.");return;}getPreferences(0).edit().putString("bank_import_cutoff_"+activeBook+"_"+b,cutoffSaved).apply();updateCutoffLabel.run();toast("تاریخ شروع بانک «"+b+"» ذخیره شد.");},initial.get(Calendar.YEAR),initial.get(Calendar.MONTH),initial.get(Calendar.DAY_OF_MONTH)).show();});box.addView(spinner);
 +        cutoffButton.setOnClickListener(v->{String b=String.valueOf(spinner.getSelectedItem());String k=bankImportCutoff(b);Calendar initial=Calendar.getInstance();if(k.matches("\\d{8}")){try{initial.setTimeInMillis(statementDateMillis(k.substring(0,4)+"/"+k.substring(4,6)+"/"+k.substring(6,8)));}catch(Exception ignored){}}new DatePickerDialog(this,(picker,year,month,day)->{Calendar picked=Calendar.getInstance();picked.set(year,month,day,12,0,0);String cutoffSaved=statementDateKey(jalaliDate(picked.getTimeInMillis()));if(cutoffSaved.isEmpty()){toast("تاریخ انتخاب‌شده معتبر نیست.");return;}getPreferences(0).edit().putString("bank_import_cutoff_"+activeBook+"_"+canonicalBankImportName(b),cutoffSaved).apply();updateCutoffLabel.run();toast("تاریخ شروع بانک «"+b+"» ذخیره شد.");},initial.get(Calendar.YEAR),initial.get(Calendar.MONTH),initial.get(Calendar.DAY_OF_MONTH)).show();});box.addView(spinner);
-@@ -2998,8 +2998,21 @@
-             String acc=accountNames.get(selectedAccount);long when=chosen.getTimeInMillis();String targetBook=selectedBook(bookPicker);
-             Cursor bankCursor=db.getReadableDatabase().rawQuery("SELECT bank_name FROM accounts WHERE book=? AND name=? AND enabled=1 LIMIT 1",new String[]{targetBook,acc});String selectedBank="";if(bankCursor.moveToFirst()&&!bankCursor.isNull(0))selectedBank=bankCursor.getString(0);bankCursor.close();
-             if(selectedBank.trim().isEmpty()){toast("این حساب بانک مشخصی ندارد؛ برای اعمال محدودیت تاریخ، ابتدا نام بانک حساب را تکمیل کن.");return;}
+@@ -3001,2 +3001,15 @@
 -            String accountCutoff=bankImportCutoff(selectedBank);if(accountCutoff.isEmpty()){toast("تاریخ معرفی این بانک در نرم‌افزار مشخص نیست؛ تراکنش ثبت نشد.");return;}
 -            String chosenKey=statementDateKey(jalaliDate(when));if(chosenKey.isEmpty()||chosenKey.compareTo(accountCutoff)<0){toast("تراکنش قبل از تاریخ معرفی بانک در نرم‌افزار است و اجازه ثبت ندارد.");return;}
 +            String accountCutoff=bankImportCutoff(targetBook,selectedBank);
@@ -27,10 +21,7 @@
 +                toast("برای این بانک تاریخ شروع ثبت نشده است؛ ابتدا تاریخ شروع مجاز را انتخاب کن.");return;
 +            }
 +            String chosenKey=statementDateKey(jalaliDate(when));if(chosenKey.isEmpty()||chosenKey.compareTo(accountCutoff)<0){toast("تراکنش قبل از تاریخ شروع مجاز بانک در نرم‌افزار است و اجازه ثبت ندارد.");return;}
-@@ -3461,16 +3474,18 @@
-         String key=statementDateKey(value);if(key.length()!=8)return "";
-         return key.substring(0,4)+"/"+key.substring(4,6)+"/"+key.substring(6,8);
-     }
+@@ -3464,7 +3477,9 @@
 -    private String bankImportCutoff(String bank){
 -        // Blue Bank belongs to Bank Saman; use the Saman cutoff for either label.
 -        if(bank==null||bank.trim().isEmpty())return "";
@@ -47,23 +38,13 @@
 +        if(bank==null||bank.trim().isEmpty()||book==null||book.trim().isEmpty())return "";
 +        String canonical=canonicalBankImportName(bank);
 +        String override=getPreferences(0).getString("bank_import_cutoff_"+book+"_"+canonical,"");
-         if(override.matches("\\d{8}"))return override;
-         SQLiteDatabase r=db.getReadableDatabase();long cutoff=0;
+@@ -3473 +3488 @@
 -        Cursor c=r.rawQuery("SELECT MIN(created_at) FROM accounts WHERE book=? AND bank_name=? AND enabled=1 AND created_at>0",new String[]{activeBook,bank.trim()});
 +        Cursor c=r.rawQuery("SELECT MIN(created_at) FROM accounts WHERE book=? AND bank_name=? AND enabled=1 AND created_at>0",new String[]{book,canonical});
-         if(c.moveToFirst()&&!c.isNull(0))cutoff=c.getLong(0);c.close();
-         return cutoff>0?statementDateKey(jalaliDate(cutoff)):"";
-     }
 --- a/app/build.gradle
 +++ b/app/build.gradle
-@@ -10,8 +10,8 @@
-         applicationId 'com.example.hesabyarpro'
-         minSdk 24
-         targetSdk 35
+@@ -13,2 +13,2 @@
 -        versionCode 213
 -        versionName '1.11.3-Pro-BlueBankAccountPicker'
 +        versionCode 214
 +        versionName '1.11.4-Pro-BankCutoffFix'
-     }
- 
-     compileOptions {
