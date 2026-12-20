@@ -49,6 +49,41 @@ jobs:
           test -s "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           test -s "$PROJECT/app/src/main/java/com/example/hesabyar/BankMessageClassifier.java"
           patch -d "$PROJECT" -p1 < "$GITHUB_WORKSPACE/patches/bank-cutoff-fix-1.11.4.patch"
+          python3 - "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text(encoding="utf-8")
+          helpers = r"""
+              private String canonicalBankImportName(String bank){
+                  if(bank==null)return "";
+                  String normalized=normalizeBankText(bank);
+                  return (normalized.contains("بلو")||normalized.contains("blubank"))?"سامان":bank.trim();
+              }
+
+              private String bankImportCutoff(String book,String bank){
+                  if(bank==null||bank.trim().isEmpty()||book==null||book.trim().isEmpty())return "";
+                  String canonical=canonicalBankImportName(bank);
+                  String override=getPreferences(0).getString("bank_import_cutoff_"+book+"_"+canonical,"");
+                  if(override.matches("\\d{8}"))return override;
+                  SQLiteDatabase r=db.getReadableDatabase();
+                  long cutoff=0;
+                  Cursor c=r.rawQuery("SELECT MIN(created_at) FROM accounts WHERE book=? AND bank_name=? AND enabled=1 AND created_at>0",new String[]{book,canonical});
+                  if(c.moveToFirst()&&!c.isNull(0))cutoff=c.getLong(0);
+                  c.close();
+                  return cutoff>0?statementDateKey(jalaliDate(cutoff)):"";
+              }
+          """
+          if "private String canonicalBankImportName(String bank)" not in s:
+              pos=s.rfind("\\n}")
+              if pos < 0: raise SystemExit("Could not find MainActivity class closing brace")
+              s=s[:pos]+"\\n"+helpers+s[pos:]
+          if "private String bankImportCutoff(String book,String bank)" not in s:
+              raise SystemExit("Required two-argument cutoff helper was not inserted")
+          p.write_text(s,encoding="utf-8")
+          PY
+          grep -q 'private String canonicalBankImportName(String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
+          grep -q 'private String bankImportCutoff(String book,String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           grep -q "namespace 'com.example.hesabyar'" "$PROJECT/app/build.gradle"
           grep -q "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
           grep -q 'versionCode 214' "$PROJECT/app/build.gradle"
@@ -168,6 +203,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Hesabyar-Pro-Offline-1.11.4-Bank-Cutoff-Fix-APK
-          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.3.apk
+          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.4.apk
           if-no-files-found: error
           retention-days: 30
