@@ -81,6 +81,28 @@ jobs:
               s=s[:pos]+"\n"+helpers+s[pos:]
           if "private String bankImportCutoff(String book,String bank)" not in s:
               raise SystemExit("Required two-argument cutoff helper was not inserted")
+          picker = r"""
+              long detectedAmount=extractBankAmount(candidateRaw,normalizeBankText(candidateRaw));
+              if(detectedAmount>0L){
+                  final long exactAmount=detectedAmount;
+                  new AlertDialog.Builder(this)
+                      .setTitle("مبلغ شناسایی‌شده تراکنش")
+                      .setMessage("مبلغ تشخیص‌داده‌شده: "+String.format(Locale.US,"%,d",exactAmount)+" ریال\\nاگر مبلغ درست است تأیید کن؛ در غیر این صورت ورود دستی را بزن.")
+                      .setPositiveButton("تأیید مبلغ",(dialog,which)->finishBankCandidateAmount(candidateKey,candidateRaw,candidateSource,candidateSender,candidateTimestamp,p,exactAmount))
+                      .setNeutralButton("ورود دستی مبلغ",(dialog,which)->showManualBankAmount(candidateKey,candidateRaw,candidateSource,candidateSender,candidateTimestamp,p,"مبلغ را به ریال وارد کن."))
+                      .setNegativeButton("لغو",null).show();
+                  return;
+              }
+          """
+          marker = "private void chooseBankCandidateAmount(String candidateKey,String candidateRaw,String candidateSource,String candidateSender,long candidateTimestamp,android.content.SharedPreferences p){"
+          if marker not in s: raise SystemExit("Amount picker method signature not found")
+          if "مبلغ شناسایی‌شده تراکنش" not in s:
+              s=s.replace(marker,marker+"\\n"+picker,1)
+          build=Path(sys.argv[1]).parents[3] / "build.gradle"
+          if not build.exists(): raise SystemExit("app build.gradle not found")
+          b=build.read_text(encoding="utf-8")
+          b=b.replace("versionCode 214","versionCode 215").replace("1.11.4-Pro-BankCutoffFix","1.11.5-Pro-ExactBankAmount")
+          build.write_text(b,encoding="utf-8")
           p.write_text(s,encoding="utf-8")
           PY
           grep -q 'private String canonicalBankImportName(String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
@@ -91,8 +113,8 @@ jobs:
           sed -n '2500,2785p' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           grep -q "namespace 'com.example.hesabyar'" "$PROJECT/app/build.gradle"
           grep -q "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
-          grep -q 'versionCode 214' "$PROJECT/app/build.gradle"
-          grep -q "versionName '1.11.4-Pro-BankCutoffFix'" "$PROJECT/app/build.gradle"
+          grep -q 'versionCode 215' "$PROJECT/app/build.gradle"
+          grep -q "versionName '1.11.5-Pro-ExactBankAmount'" "$PROJECT/app/build.gradle"
           grep -q 'account_number TEXT' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
 
@@ -202,7 +224,7 @@ jobs:
           "$APKANALYZER" manifest version-code "$APK" | grep -Fx '214'
           "$APKANALYZER" manifest version-name "$APK" | grep -Fx '1.11.4-Pro-BankCutoffFix'
           mkdir -p release
-          cp "$APK" release/Hesabyar_Pro_Offline_v1.11.4.apk
+          cp "$APK" release/Hesabyar_Pro_Offline_v1.11.5.apk
 
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
