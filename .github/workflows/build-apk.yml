@@ -64,7 +64,8 @@ jobs:
               private String bankImportCutoff(String book,String bank){
                   if(bank==null||bank.trim().isEmpty()||book==null||book.trim().isEmpty())return "";
                   String canonical=canonicalBankImportName(bank);
-                  String override=getPreferences(0).getString("bank_import_cutoff_"+book+"_"+canonical,"");
+                  String override=getPreferences(0).getString("bank_import_cutoff_global_"+canonical,"");
+        if(!override.matches("\\d{8}"))override=getPreferences(0).getString("bank_import_cutoff_"+book+"_"+canonical,"");
                   if(override.matches("\\d{8}"))return override;
                   SQLiteDatabase r=db.getReadableDatabase();
                   long cutoff=0;
@@ -84,6 +85,8 @@ jobs:
           PY
           grep -q 'private String canonicalBankImportName(String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           grep -q 'private String bankImportCutoff(String book,String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
+          echo "---- BANK AMOUNT PICKER SOURCE INSPECTION ----"
+          grep -n -i -E "amountCandidates|candidateAmounts|possibleAmounts|amount.*candidate|candidate.*amount|انتخاب مبلغ|مبلغ.*پیامک|برداشت|واریز" "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java" | head -100 || true
           grep -q "namespace 'com.example.hesabyar'" "$PROJECT/app/build.gradle"
           grep -q "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
           grep -q 'versionCode 214' "$PROJECT/app/build.gradle"
