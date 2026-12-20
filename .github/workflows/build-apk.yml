@@ -87,6 +87,8 @@ jobs:
           grep -q 'private String bankImportCutoff(String book,String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           echo "---- BANK AMOUNT PICKER SOURCE INSPECTION ----"
           grep -n -i -E "amountCandidates|candidateAmounts|possibleAmounts|amount.*candidate|candidate.*amount|انتخاب مبلغ|مبلغ.*پیامک|برداشت|واریز" "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java" | head -100 || true
+          echo "---- BANK AMOUNT PARSER AND PICKER IMPLEMENTATION ----"
+          sed -n '2500,2785p' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           grep -q "namespace 'com.example.hesabyar'" "$PROJECT/app/build.gradle"
           grep -q "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
           grep -q 'versionCode 214' "$PROJECT/app/build.gradle"
