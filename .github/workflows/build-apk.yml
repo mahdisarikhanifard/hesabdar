@@ -75,9 +75,9 @@ jobs:
               }
           """
           if "private String canonicalBankImportName(String bank)" not in s:
-              pos=s.rfind("\\n}")
+              pos=s.rfind("\n}")
               if pos < 0: raise SystemExit("Could not find MainActivity class closing brace")
-              s=s[:pos]+"\\n"+helpers+s[pos:]
+              s=s[:pos]+"\n"+helpers+s[pos:]
           if "private String bankImportCutoff(String book,String bank)" not in s:
               raise SystemExit("Required two-argument cutoff helper was not inserted")
           p.write_text(s,encoding="utf-8")
