@@ -1,4 +1,4 @@
-name: Build Hesabyar Pro Offline 1.11.4 Bank Cutoff Fix
+name: Build Hesabyar Pro Offline 1.11.5 Exact Bank Amount
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify Hesabyar 1.11.4
+    name: Build and verify Hesabyar 1.11.5
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -97,8 +97,8 @@ jobs:
           marker = "private void chooseBankCandidateAmount(String candidateKey,String candidateRaw,String candidateSource,String candidateSender,long candidateTimestamp,android.content.SharedPreferences p){"
           if marker not in s: raise SystemExit("Amount picker method signature not found")
           if "مبلغ شناسایی‌شده تراکنش" not in s:
-              s=s.replace(marker,marker+"\\n"+picker,1)
-          build=Path(sys.argv[1]).parents[3] / "build.gradle"
+              s=s.replace(marker,marker+"\n"+picker,1)
+          build=Path(sys.argv[1]).parents[6] / "build.gradle"
           if not build.exists(): raise SystemExit("app build.gradle not found")
           b=build.read_text(encoding="utf-8")
           b=b.replace("versionCode 214","versionCode 215").replace("1.11.4-Pro-BankCutoffFix","1.11.5-Pro-ExactBankAmount")
@@ -221,15 +221,15 @@ jobs:
           APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer -print -quit)"
           test -n "$APKANALYZER" && test -x "$APKANALYZER"
           "$APKANALYZER" manifest application-id "$APK" | grep -Fx 'com.example.hesabyarpro'
-          "$APKANALYZER" manifest version-code "$APK" | grep -Fx '214'
-          "$APKANALYZER" manifest version-name "$APK" | grep -Fx '1.11.4-Pro-BankCutoffFix'
+          "$APKANALYZER" manifest version-code "$APK" | grep -Fx '215'
+          "$APKANALYZER" manifest version-name "$APK" | grep -Fx '1.11.5-Pro-ExactBankAmount'
           mkdir -p release
           cp "$APK" release/Hesabyar_Pro_Offline_v1.11.5.apk
 
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hesabyar-Pro-Offline-1.11.4-Bank-Cutoff-Fix-APK
-          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.4.apk
+          name: Hesabyar-Pro-Offline-1.11.5-Exact-Bank-Amount-APK
+          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.5.apk
           if-no-files-found: error
           retention-days: 30
