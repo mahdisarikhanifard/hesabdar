@@ -94,7 +94,8 @@ jobs:
           if "private String bankImportCutoff(String book,String bank)" not in s:
               raise SystemExit("Required two-argument cutoff helper was not inserted")
           picker = r"""
-              String normalizedCandidate=normalizeYaranehBankSms(candidateRaw);\n              long detectedAmount=extractBankAmount(normalizedCandidate,normalizeBankText(normalizedCandidate));
+              candidateRaw=normalizeYaranehBankSms(candidateRaw);
+              long detectedAmount=extractBankAmount(candidateRaw,normalizeBankText(candidateRaw));
               if(detectedAmount>0L){
                   final long exactAmount=detectedAmount;
                   new AlertDialog.Builder(this)
