@@ -127,7 +127,7 @@ jobs:
           grep -q "namespace 'com.example.hesabyar'" "$PROJECT/app/build.gradle"
           grep -q "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
           grep -q 'versionCode 216' "$PROJECT/app/build.gradle"
-          grep -q "versionName '1.11.6-Pro-ExactBankAmount'" "$PROJECT/app/build.gradle"
+          grep -q "versionName '1.11.6-Pro-MelliYaranehFix'" "$PROJECT/app/build.gradle"
           grep -q 'account_number TEXT' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
 
