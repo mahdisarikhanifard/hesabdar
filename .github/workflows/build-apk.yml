@@ -113,7 +113,7 @@ jobs:
           build=Path(sys.argv[1]).parents[6] / "build.gradle"
           if not build.exists(): raise SystemExit("app build.gradle not found")
           b=build.read_text(encoding="utf-8")
-          b=b.replace("versionCode 214","versionCode 216").replace("1.11.4-Pro-BankCutoffFix","1.11.6-Pro-ExactBankAmount")
+          b=b.replace("versionCode 214","versionCode 216").replace("1.11.4-Pro-BankCutoffFix","1.11.6-Pro-MelliYaranehFix")
           build.write_text(b,encoding="utf-8")
           p.write_text(s,encoding="utf-8")
           PY
@@ -121,11 +121,11 @@ jobs:
           from pathlib import Path
           import re,sys
           p=Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
-          sig=re.search(r'private\\s+void\\s+finishBankCandidateAmount\\s*\\([^)]*\\)\\s*\\{',s)
+          sig=re.search(r'private\s+void\s+finishBankCandidateAmount\s*\([^)]*\)\s*\{',s)
           if not sig: raise SystemExit("finishBankCandidateAmount method not found; refusing unsafe patch")
           marker="candidateRaw=normalizeYaranehBankSms(candidateRaw);"
           if marker not in s[sig.end():sig.end()+300]:
-              s=s[:sig.end()]+"\\n        "+marker+s[sig.end():]
+              s=s[:sig.end()]+"\n        "+marker+s[sig.end():]
           p.write_text(s,encoding="utf-8")
           PY
           grep -q 'private String canonicalBankImportName(String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
