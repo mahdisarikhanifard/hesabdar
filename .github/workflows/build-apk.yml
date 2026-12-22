@@ -1,4 +1,4 @@
-name: Build Hesabyar Pro Offline 1.11.5 Exact Bank Amount
+name: Build Hesabyar Pro Offline 1.11.6 Melli Yaraneh SMS Fix
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify Hesabyar 1.11.5
+    name: Build and verify Hesabyar 1.11.6
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -74,6 +74,18 @@ jobs:
                   c.close();
                   return cutoff>0?statementDateKey(jalaliDate(cutoff)):"";
               }
+
+              private String normalizeYaranehBankSms(String raw){
+                  if(raw==null)return "";
+                  String s=raw.replace('ي','ی').replace('ك','ک');
+                  java.util.regex.Pattern credit=java.util.regex.Pattern.compile("یارانه\\s*[:：]\\s*[0-9۰-۹٠-٩,٬]+\\s*\\+");
+                  if(credit.matcher(s).find()){
+                      s=s.replaceAll("یارانه\\s*[:：]","واریز یارانه:");
+                      s=s.replace("بانك ملي ايران","بانک ملی ایران");
+                      s=s.replace("بانک ملي ايران","بانک ملی ایران");
+                  }
+                  return s;
+              }
           """
           if "private String canonicalBankImportName(String bank)" not in s:
               pos=s.rfind("\n}")
@@ -82,7 +94,7 @@ jobs:
           if "private String bankImportCutoff(String book,String bank)" not in s:
               raise SystemExit("Required two-argument cutoff helper was not inserted")
           picker = r"""
-              long detectedAmount=extractBankAmount(candidateRaw,normalizeBankText(candidateRaw));
+              String normalizedCandidate=normalizeYaranehBankSms(candidateRaw);\n              long detectedAmount=extractBankAmount(normalizedCandidate,normalizeBankText(normalizedCandidate));
               if(detectedAmount>0L){
                   final long exactAmount=detectedAmount;
                   new AlertDialog.Builder(this)
@@ -101,8 +113,19 @@ jobs:
           build=Path(sys.argv[1]).parents[6] / "build.gradle"
           if not build.exists(): raise SystemExit("app build.gradle not found")
           b=build.read_text(encoding="utf-8")
-          b=b.replace("versionCode 214","versionCode 215").replace("1.11.4-Pro-BankCutoffFix","1.11.5-Pro-ExactBankAmount")
+          b=b.replace("versionCode 214","versionCode 216").replace("1.11.4-Pro-BankCutoffFix","1.11.6-Pro-ExactBankAmount")
           build.write_text(b,encoding="utf-8")
+          p.write_text(s,encoding="utf-8")
+          PY
+          python3 - "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java" <<'PY'
+          from pathlib import Path
+          import re,sys
+          p=Path(sys.argv[1]); s=p.read_text(encoding="utf-8")
+          sig=re.search(r'private\\s+void\\s+finishBankCandidateAmount\\s*\\([^)]*\\)\\s*\\{',s)
+          if not sig: raise SystemExit("finishBankCandidateAmount method not found; refusing unsafe patch")
+          marker="candidateRaw=normalizeYaranehBankSms(candidateRaw);"
+          if marker not in s[sig.end():sig.end()+300]:
+              s=s[:sig.end()]+"\\n        "+marker+s[sig.end():]
           p.write_text(s,encoding="utf-8")
           PY
           grep -q 'private String canonicalBankImportName(String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
@@ -113,8 +136,8 @@ jobs:
           sed -n '2500,2785p' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           grep -q "namespace 'com.example.hesabyar'" "$PROJECT/app/build.gradle"
           grep -q "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
-          grep -q 'versionCode 215' "$PROJECT/app/build.gradle"
-          grep -q "versionName '1.11.5-Pro-ExactBankAmount'" "$PROJECT/app/build.gradle"
+          grep -q 'versionCode 216' "$PROJECT/app/build.gradle"
+          grep -q "versionName '1.11.6-Pro-ExactBankAmount'" "$PROJECT/app/build.gradle"
           grep -q 'account_number TEXT' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
 
@@ -222,14 +245,14 @@ jobs:
           test -n "$APKANALYZER" && test -x "$APKANALYZER"
           "$APKANALYZER" manifest application-id "$APK" | grep -Fx 'com.example.hesabyarpro'
           "$APKANALYZER" manifest version-code "$APK" | grep -Fx '215'
-          "$APKANALYZER" manifest version-name "$APK" | grep -Fx '1.11.5-Pro-ExactBankAmount'
+          "$APKANALYZER" manifest version-name "$APK" | grep -Fx '1.11.6-Pro-ExactBankAmount'
           mkdir -p release
-          cp "$APK" release/Hesabyar_Pro_Offline_v1.11.5.apk
+          cp "$APK" release/Hesabyar_Pro_Offline_v1.11.6.apk
 
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hesabyar-Pro-Offline-1.11.5-Exact-Bank-Amount-APK
-          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.5.apk
+          name: Hesabyar-Pro-Offline-1.11.6-Melli-Yaraneh-SMS-Fix-APK
+          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.6.apk
           if-no-files-found: error
           retention-days: 30
