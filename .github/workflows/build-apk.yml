@@ -121,7 +121,15 @@ jobs:
           p.write_text(s,encoding="utf-8")
           PY
           gpatch -d "$PROJECT" -p1 < "$GITHUB_WORKSPACE/patches/saderat-sender-sms-fix-1.11.7.patch"
-          sed -i "s/versionCode 216/versionCode 217/; s/1.11.6-Pro-MelliYaranehFix/1.11.7-Pro-SaderatSenderSmsFix/" "$PROJECT/app/build.gradle"
+          python3 - "$PROJECT/app/build.gradle" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text(encoding="utf-8")
+          s = s.replace("versionCode 216", "versionCode 217")
+          s = s.replace("1.11.6-Pro-MelliYaranehFix", "1.11.7-Pro-SaderatSenderSmsFix")
+          p.write_text(s, encoding="utf-8")
+          PY
           grep -q 'private String canonicalBankImportName(String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           grep -q 'private String bankImportCutoff(String book,String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           echo "---- BANK AMOUNT PICKER SOURCE INSPECTION ----"
