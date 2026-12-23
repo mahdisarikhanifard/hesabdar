@@ -49,7 +49,7 @@ jobs:
           test -s "$PROJECT/app/build.gradle"
           test -s "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           test -s "$PROJECT/app/src/main/java/com/example/hesabyar/BankMessageClassifier.java"
-          patch -d "$PROJECT" -p1 < "$GITHUB_WORKSPACE/patches/bank-cutoff-fix-1.11.4.patch"
+          git -C "$PROJECT" apply --verbose "$GITHUB_WORKSPACE/patches/bank-cutoff-fix-1.11.4.patch"
           python3 - "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java" <<'PY'
           from pathlib import Path
           import sys
@@ -119,7 +119,7 @@ jobs:
           build.write_text(b,encoding="utf-8")
           p.write_text(s,encoding="utf-8")
           PY
-          patch -d "$PROJECT" -p1 < "$GITHUB_WORKSPACE/patches/saderat-sender-sms-fix-1.11.7.patch"
+          git -C "$PROJECT" apply --verbose "$GITHUB_WORKSPACE/patches/saderat-sender-sms-fix-1.11.7.patch"
           sed -i "s/versionCode 216/versionCode 217/; s/1.11.6-Pro-MelliYaranehFix/1.11.7-Pro-SaderatSenderSmsFix/" "$PROJECT/app/build.gradle"
           grep -q 'private String canonicalBankImportName(String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           grep -q 'private String bankImportCutoff(String book,String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
