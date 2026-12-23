@@ -264,7 +264,16 @@ jobs:
             set -euo pipefail
             APK="${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk"
             adb wait-for-device
-            adb install -r "$APK"
+            if ! INSTALL_OUTPUT="$(adb install -r "$APK" 2>&1)"; then
+              echo "$INSTALL_OUTPUT"
+              echo "::error::APK installation failed on emulator."
+              echo "APK native libraries:"
+              unzip -Z1 "$APK" | grep '^lib/' || true
+              echo "Emulator ABI:"
+              adb shell getprop ro.product.cpu.abilist
+              exit 1
+            fi
+            echo "$INSTALL_OUTPUT"
             adb shell pm grant com.example.hesabyarpro android.permission.RECEIVE_SMS
             adb shell am force-stop com.example.hesabyarpro
             adb shell monkey -p com.example.hesabyarpro 1
