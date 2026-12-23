@@ -286,6 +286,12 @@ jobs:
             echo "::error::Hesabyar crashed during emulator smoke test."
             exit 1
           fi
+          adb shell uiautomator dump /sdcard/hesabyar-final-window.xml >/dev/null 2>&1 || true
+          adb pull /sdcard/hesabyar-final-window.xml "$RUNNER_TEMP/hesabyar-final-window.xml" >/dev/null 2>&1 || true
+          adb exec-out screencap -p > "$RUNNER_TEMP/hesabyar-final-screen.png"
+          adb shell dumpsys activity activities > "$RUNNER_TEMP/hesabyar-final-activities.txt"
+          adb shell run-as com.example.hesabyarpro ls -la databases > "$RUNNER_TEMP/hesabyar-database-inventory.txt" 2>&1 || true
+          adb shell dumpsys notification --noredact > "$RUNNER_TEMP/hesabyar-notifications.txt" 2>&1 || true
           echo "PASS: APK installed, launcher activity stayed alive, and a Saderat SMS was injected."
           SH
           chmod +x "$RUNNER_TEMP/hesabyar-emulator-smoke.sh"
@@ -301,6 +307,20 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           disable-animations: true
           script: bash "$RUNNER_TEMP/hesabyar-emulator-smoke.sh"
+
+      - name: Upload emulator UI diagnostics and source snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hesabyar-1.11.7-Emulator-Diagnostics
+          path: |
+            ${{ runner.temp }}/hesabyar-final-window.xml
+            ${{ runner.temp }}/hesabyar-final-screen.png
+            ${{ runner.temp }}/hesabyar-final-activities.txt
+            ${{ runner.temp }}/hesabyar-database-inventory.txt
+            ${{ runner.temp }}/hesabyar-notifications.txt
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
