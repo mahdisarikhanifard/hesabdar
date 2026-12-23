@@ -95,15 +95,15 @@ jobs:
           if "private String bankImportCutoff(String book,String bank)" not in s:
               raise SystemExit("Required two-argument cutoff helper was not inserted")
           picker = r"""
-              candidateRaw=normalizeYaranehBankSms(candidateRaw);
-              long detectedAmount=extractBankAmount(candidateRaw,normalizeBankText(candidateRaw));
+              final String normalizedCandidateRaw=normalizeYaranehBankSms(candidateRaw);
+              long detectedAmount=extractBankAmount(normalizedCandidateRaw,normalizeBankText(normalizedCandidateRaw));
               if(detectedAmount>0L){
                   final long exactAmount=detectedAmount;
                   new AlertDialog.Builder(this)
                       .setTitle("مبلغ شناسایی‌شده تراکنش")
                       .setMessage("مبلغ تشخیص‌داده‌شده: "+String.format(Locale.US,"%,d",exactAmount)+" ریال\\nاگر مبلغ درست است تأیید کن؛ در غیر این صورت ورود دستی را بزن.")
-                      .setPositiveButton("تأیید مبلغ",(dialog,which)->finishBankCandidateAmount(candidateKey,candidateRaw,candidateSource,candidateSender,candidateTimestamp,p,exactAmount))
-                      .setNeutralButton("ورود دستی مبلغ",(dialog,which)->showManualBankAmount(candidateKey,candidateRaw,candidateSource,candidateSender,candidateTimestamp,p,"مبلغ را به ریال وارد کن."))
+                      .setPositiveButton("تأیید مبلغ",(dialog,which)->finishBankCandidateAmount(candidateKey,normalizedCandidateRaw,candidateSource,candidateSender,candidateTimestamp,p,exactAmount))
+                      .setNeutralButton("ورود دستی مبلغ",(dialog,which)->showManualBankAmount(candidateKey,normalizedCandidateRaw,candidateSource,candidateSender,candidateTimestamp,p,"مبلغ را به ریال وارد کن."))
                       .setNegativeButton("لغو",null).show();
                   return;
               }
@@ -242,10 +242,44 @@ jobs:
           mkdir -p release
           cp "$APK" release/Hesabyar_Pro_Offline_v1.11.7.apk
 
+      - name: Run app on Android Emulator (install, launch, SMS smoke test)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            APK="${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk"
+            adb wait-for-device
+            adb install -r "$APK"
+            adb shell pm grant com.example.hesabyarpro android.permission.RECEIVE_SMS
+            adb shell am force-stop com.example.hesabyarpro
+            adb shell monkey -p com.example.hesabyarpro 1
+            sleep 20
+            PID="$(adb shell pidof com.example.hesabyarpro | tr -d '\\r' || true)"
+            if [[ -z "$PID" ]]; then
+              adb logcat -d -t 3000 > "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"
+              echo "::error::Hesabyar process did not remain alive after launch."
+              tail -200 "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"
+              exit 1
+            fi
+            adb emu sms send banksaderat "خريد اينترنتي: 61,020,050- حساب:87002 مانده:893,128,642 1002 - 08:39"
+            sleep 8
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -q 'com.example.hesabyarpro'
+            adb logcat -d -t 5000 > "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"
+            if grep -E 'FATAL EXCEPTION|Process: com.example.hesabyarpro' "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"; then
+              echo "::error::Hesabyar crashed during emulator smoke test."
+              exit 1
+            fi
+            echo "PASS: APK installed, launcher activity stayed alive, and a Saderat SMS was injected."
+
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
           name: Hesabyar-Pro-Offline-1.11.7-Saderat-Sender-SMS-Fix-APK
-          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.6.apk
+          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.7.apk
           if-no-files-found: error
           retention-days: 30
