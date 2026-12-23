@@ -257,13 +257,56 @@ jobs:
           set -euo pipefail
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          if ! INSTALL_OUTPUT="$(adb install -r "$APK" 2>&1)"; then
+          capture_emulator_diagnostics() {
+            adb logcat -d -t 5000 > "$RUNNER_TEMP/hesabyar-emulator-logcat.txt" 2>&1 || true
+            adb exec-out screencap -p > "$RUNNER_TEMP/hesabyar-final-screen.png" 2>/dev/null || true
+            adb shell dumpsys activity activities > "$RUNNER_TEMP/hesabyar-final-activities.txt" 2>&1 || true
+            adb shell uiautomator dump /sdcard/hesabyar-final-window.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/hesabyar-final-window.xml "$RUNNER_TEMP/hesabyar-final-window.xml" >/dev/null 2>&1 || true
+            adb shell dumpsys package com.example.hesabyarpro > "$RUNNER_TEMP/hesabyar-package-state.txt" 2>&1 || true
+            adb shell df -h /data > "$RUNNER_TEMP/hesabyar-emulator-storage.txt" 2>&1 || true
+          }
+          trap capture_emulator_diagnostics EXIT
+          echo "Waiting for Android and Package Manager to become responsive..."
+          adb wait-for-device
+          READY=0
+          for attempt in $(seq 1 18); do
+            adb reconnect >/dev/null 2>&1 || true
+            BOOT="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
+            if [[ "$BOOT" == "1" ]] && adb shell cmd package list packages >/dev/null 2>&1; then
+              READY=1
+              break
+            fi
+            echo "Android services not ready (attempt $attempt/18); restarting ADB connection."
+            adb kill-server >/dev/null 2>&1 || true
+            adb start-server >/dev/null 2>&1 || true
+            sleep 10
+            adb wait-for-device
+          done
+          if [[ "$READY" != "1" ]]; then
+            echo "::error::Android Package Manager did not become responsive."
+            adb devices -l || true
+            adb shell service check package || true
+            exit 1
+          fi
+          INSTALL_OK=0
+          for attempt in 1 2 3; do
+            echo "APK install attempt $attempt/3"
+            if INSTALL_OUTPUT="$(adb install --no-streaming -r "$APK" 2>&1)"; then
+              INSTALL_OK=1
+              break
+            fi
             echo "$INSTALL_OUTPUT"
-            echo "::error::APK installation failed on emulator."
+            adb reconnect >/dev/null 2>&1 || true
+            sleep 12
+          done
+          if [[ "$INSTALL_OK" != "1" ]]; then
+            echo "::error::APK installation failed after three recovery attempts."
             echo "APK native libraries:"
             unzip -Z1 "$APK" | grep '^lib/' || true
             echo "Emulator ABI:"
-            adb shell getprop ro.product.cpu.abilist
+            adb shell getprop ro.product.cpu.abilist || true
+            adb shell service check package || true
             exit 1
           fi
           echo "$INSTALL_OUTPUT"
@@ -286,10 +329,6 @@ jobs:
             echo "::error::Hesabyar crashed during emulator smoke test."
             exit 1
           fi
-          adb shell uiautomator dump /sdcard/hesabyar-final-window.xml >/dev/null 2>&1 || true
-          adb pull /sdcard/hesabyar-final-window.xml "$RUNNER_TEMP/hesabyar-final-window.xml" >/dev/null 2>&1 || true
-          adb exec-out screencap -p > "$RUNNER_TEMP/hesabyar-final-screen.png"
-          adb shell dumpsys activity activities > "$RUNNER_TEMP/hesabyar-final-activities.txt"
           adb shell run-as com.example.hesabyarpro ls -la databases > "$RUNNER_TEMP/hesabyar-database-inventory.txt" 2>&1 || true
           adb shell dumpsys notification --noredact > "$RUNNER_TEMP/hesabyar-notifications.txt" 2>&1 || true
           echo "PASS: APK installed, launcher activity stayed alive, and a Saderat SMS was injected."
@@ -319,6 +358,9 @@ jobs:
             ${{ runner.temp }}/hesabyar-final-activities.txt
             ${{ runner.temp }}/hesabyar-database-inventory.txt
             ${{ runner.temp }}/hesabyar-notifications.txt
+            ${{ runner.temp }}/hesabyar-emulator-logcat.txt
+            ${{ runner.temp }}/hesabyar-package-state.txt
+            ${{ runner.temp }}/hesabyar-emulator-storage.txt
           if-no-files-found: warn
           retention-days: 14
 
