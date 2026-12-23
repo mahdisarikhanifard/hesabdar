@@ -1,0 +1,38 @@
+--- a/app/src/main/java/com/example/hesabyar/BankMessageClassifier.java
++++ b/app/src/main/java/com/example/hesabyar/BankMessageClassifier.java
+@@ -91,7 +91,8 @@
+         for (String line : lines) {
+             // Action and amount must occur in the same notification/SMS line. This
+             // prevents a title like "تراکنش" plus an unrelated card/date number below.
+-            if (STRONG_TRANSACTION_ACTION.matcher(line).find() && AMOUNT.matcher(line).find()) return true;
++            String actionLine = line.replace('ي', 'ی').replace('ك', 'ک').replace('ۀ', 'ه').replace('ة', 'ه');
++            if (STRONG_TRANSACTION_ACTION.matcher(actionLine).find() && AMOUNT.matcher(line).find()) return true;
+         }
+         return false;
+     }
+--- a/app/src/main/java/com/example/hesabyar/MainActivity.java
++++ b/app/src/main/java/com/example/hesabyar/MainActivity.java
+@@ -2536,8 +2536,8 @@
+                     .replaceAll("[\\s\\p{Punct}‌ـ]+", "").toLowerCase(Locale.ROOT);
+                 boolean accountLine=containsAny(label,"حساب","شمارهحساب","شمارهکارت","شناسه","پیگیری","مرجع","کدرهگیری","شبا","reference","trace");
+                 boolean balanceLine=containsAny(label,"مانده","موجودی","balance","availablebalance");
+-                boolean transactionLabel=containsAny(label,"برداشت","واریز","پایانهفروش","پایانه","خریدکارت","خریدکارتخوان","پرداخت","انتقال","کسر","دریافت","مبلغتراکنش","مبلغبرداشت","مبلغواریز","مبلغخرید","amount","debit","credit","purchase","withdrawal","deposit");
+-                boolean amountAtLabelStart=containsAny(left,"برداشت","واریز","پایانهفروش","پایانه","خریدکارت","خریدکارتخوان","پرداخت","انتقال","کسر","دریافت","مبلغتراکنش","مبلغبرداشت","مبلغواریز","مبلغخرید","amount","debit","credit","purchase","withdrawal","deposit");
++                boolean transactionLabel=containsAny(label,"برداشت","واریز","پایانهفروش","پایانه","خرید","پرداخت","انتقال","کسر","دریافت","مبلغتراکنش","مبلغبرداشت","مبلغواریز","مبلغخرید","amount","debit","credit","purchase","withdrawal","deposit");
++                boolean amountAtLabelStart=containsAny(left,"برداشت","واریز","پایانهفروش","پایانه","خرید","پرداخت","انتقال","کسر","دریافت","مبلغتراکنش","مبلغبرداشت","مبلغواریز","مبلغخرید","amount","debit","credit","purchase","withdrawal","deposit");
+                 if(accountLine||balanceLine)continue;
+                 // A transaction label on the same line has precedence over every other
+                 // numeric value in the SMS (account, balance, date and clock are separate).
+--- a/tests/BankMessageClassifierTest.java
++++ b/tests/BankMessageClassifierTest.java
+@@ -10,8 +10,10 @@
+         expect(true, BankMessageClassifier.isSmsCandidate("20001234", "پایانه فروش: 1,200,000-\\nمانده: 3,085,655"), "Saderat POS transaction with balance");
+         expect(true, BankMessageClassifier.isSmsCandidate("20001234", "برداشت: 1,500,000-\\nمانده: 1,015,035"), "Melli withdrawal with balance");
+         expect(true, BankMessageClassifier.isSmsCandidate("MELLAT", "برداشت: 250,000 ریال از حساب شما"), "named bank sender and labelled amount");
++        expect(true, BankMessageClassifier.isSmsCandidate("banksaderat", "خريد اينترنتي: 61,020,050-\\n حساب:87002\\n مانده:893,128,642\\n 1002 - 08:39"), "Saderat banksaderat sender with Arabic Yeh online purchase and account/balance lines");
+         expect(true, BankMessageClassifier.isSmsCandidate("20001234", "برداشت: ۱٬۲۰۰٬۰۰۰ ریال\\nمانده: ۳٬۰۸۵٬۶۵۵"), "Persian digits and separators");
+         expect(false, BankMessageClassifier.isSmsCandidate("20001234", "مبلغ: 1,200,000 ریال"), "amount only SMS rejected");
++        expect(false, BankMessageClassifier.isSmsCandidate("banksaderat", "حساب:87002\\nمانده:893,128,642\\n1002 - 08:39"), "Saderat sender with account and balance only is not a transaction");
+         expect(false, BankMessageClassifier.isSmsCandidate("20001234", "تراکنش موفق، مبلغ 1,200,000 ریال"), "generic transaction word plus amount rejected");
+         expect(false, BankMessageClassifier.isSmsCandidate("20001234", "برای خرید امروز 1,200,000 تومان تخفیف ویژه داریم"), "advertisement rejected");
+         expect(false, BankMessageClassifier.isSmsCandidate("20001234", "رمز پویا خرید شما 123456 است"), "OTP rejected");
