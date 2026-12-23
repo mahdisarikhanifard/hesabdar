@@ -23,7 +23,7 @@ permissions:
 jobs:
   build:
     name: Build and verify Hesabyar 1.11.7
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - name: Checkout repository
@@ -267,26 +267,28 @@ jobs:
             adb shell df -h /data > "$RUNNER_TEMP/hesabyar-emulator-storage.txt" 2>&1 || true
           }
           trap capture_emulator_diagnostics EXIT
-          echo "Waiting for Android and Package Manager to become responsive..."
+          echo "Waiting for Android boot and Package Manager..."
           adb wait-for-device
           READY=0
-          for attempt in $(seq 1 18); do
-            adb reconnect >/dev/null 2>&1 || true
+          for attempt in $(seq 1 36); do
             BOOT="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
-            if [[ "$BOOT" == "1" ]] && adb shell cmd package list packages >/dev/null 2>&1; then
-              READY=1
-              break
+            PACKAGE_SERVICE="$(adb shell service check package 2>/dev/null || true)"
+            if [[ "$BOOT" == "1" ]] && echo "$PACKAGE_SERVICE" | grep -q "found"; then
+              if adb shell pm path android >/dev/null 2>&1; then
+                READY=1
+                break
+              fi
             fi
-            echo "Android services not ready (attempt $attempt/18); restarting ADB connection."
-            adb kill-server >/dev/null 2>&1 || true
-            adb start-server >/dev/null 2>&1 || true
-            sleep 10
-            adb wait-for-device
+            echo "Android boot/package service not ready (attempt $attempt/36); preserving ADB transport."
+            sleep 5
           done
           if [[ "$READY" != "1" ]]; then
             echo "::error::Android Package Manager did not become responsive."
             adb devices -l || true
+            adb shell getprop sys.boot_completed || true
             adb shell service check package || true
+            adb shell pm path android || true
+            adb logcat -d -t 3000 > "$RUNNER_TEMP/hesabyar-emulator-startup-logcat.txt" 2>&1 || true
             exit 1
           fi
           INSTALL_OK=0
@@ -341,9 +343,9 @@ jobs:
         with:
           api-level: 30
           target: google_apis
-          arch: x86_64
+          arch: arm64-v8a
           profile: pixel_2
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu host
           disable-animations: true
           script: bash "$RUNNER_TEMP/hesabyar-emulator-smoke.sh"
 
@@ -361,6 +363,7 @@ jobs:
             ${{ runner.temp }}/hesabyar-emulator-logcat.txt
             ${{ runner.temp }}/hesabyar-package-state.txt
             ${{ runner.temp }}/hesabyar-emulator-storage.txt
+            ${{ runner.temp }}/hesabyar-emulator-startup-logcat.txt
           if-no-files-found: warn
           retention-days: 14
 
