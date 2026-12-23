@@ -1,4 +1,4 @@
-name: Build Hesabyar Pro Offline 1.11.7 Saderat Sender SMS Fix
+name: Build Hesabyar Pro Offline 1.11.7 Saderat Sender SMS Fix (QA)
 
 on:
   workflow_dispatch:
