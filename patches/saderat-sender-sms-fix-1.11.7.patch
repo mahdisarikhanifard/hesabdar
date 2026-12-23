@@ -26,13 +26,13 @@
 --- a/tests/BankMessageClassifierTest.java
 +++ b/tests/BankMessageClassifierTest.java
 @@ -10,8 +10,10 @@
-         expect(true, BankMessageClassifier.isSmsCandidate("20001234", "پایانه فروش: 1,200,000-\\nمانده: 3,085,655"), "Saderat POS transaction with balance");
-         expect(true, BankMessageClassifier.isSmsCandidate("20001234", "برداشت: 1,500,000-\\nمانده: 1,015,035"), "Melli withdrawal with balance");
+         expect(true, BankMessageClassifier.isSmsCandidate("20001234", "پایانه فروش: 1,200,000-\nمانده: 3,085,655"), "Saderat POS transaction with balance");
+         expect(true, BankMessageClassifier.isSmsCandidate("20001234", "برداشت: 1,500,000-\nمانده: 1,015,035"), "Melli withdrawal with balance");
          expect(true, BankMessageClassifier.isSmsCandidate("MELLAT", "برداشت: 250,000 ریال از حساب شما"), "named bank sender and labelled amount");
-+        expect(true, BankMessageClassifier.isSmsCandidate("banksaderat", "خريد اينترنتي: 61,020,050-\\n حساب:87002\\n مانده:893,128,642\\n 1002 - 08:39"), "Saderat banksaderat sender with Arabic Yeh online purchase and account/balance lines");
-         expect(true, BankMessageClassifier.isSmsCandidate("20001234", "برداشت: ۱٬۲۰۰٬۰۰۰ ریال\\nمانده: ۳٬۰۸۵٬۶۵۵"), "Persian digits and separators");
++        expect(true, BankMessageClassifier.isSmsCandidate("banksaderat", "خريد اينترنتي: 61,020,050-\n حساب:87002\n مانده:893,128,642\n 1002 - 08:39"), "Saderat banksaderat sender with Arabic Yeh online purchase and account/balance lines");
+         expect(true, BankMessageClassifier.isSmsCandidate("20001234", "برداشت: ۱٬۲۰۰٬۰۰۰ ریال\nمانده: ۳٬۰۸۵٬۶۵۵"), "Persian digits and separators");
          expect(false, BankMessageClassifier.isSmsCandidate("20001234", "مبلغ: 1,200,000 ریال"), "amount only SMS rejected");
-+        expect(false, BankMessageClassifier.isSmsCandidate("banksaderat", "حساب:87002\\nمانده:893,128,642\\n1002 - 08:39"), "Saderat sender with account and balance only is not a transaction");
++        expect(false, BankMessageClassifier.isSmsCandidate("banksaderat", "حساب:87002\nمانده:893,128,642\n1002 - 08:39"), "Saderat sender with account and balance only is not a transaction");
          expect(false, BankMessageClassifier.isSmsCandidate("20001234", "تراکنش موفق، مبلغ 1,200,000 ریال"), "generic transaction word plus amount rejected");
          expect(false, BankMessageClassifier.isSmsCandidate("20001234", "برای خرید امروز 1,200,000 تومان تخفیف ویژه داریم"), "advertisement rejected");
          expect(false, BankMessageClassifier.isSmsCandidate("20001234", "رمز پویا خرید شما 123456 است"), "OTP rejected");
