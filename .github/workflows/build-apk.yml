@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - main
+      - qa/full-app-audit-1.11.7
     paths:
       - "Hesabyar_Pro_Offline_v1.11.3_Source.zip"
       - "patches/bank-cutoff-fix-1.11.4.patch"
