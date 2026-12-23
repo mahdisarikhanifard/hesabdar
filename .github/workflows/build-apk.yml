@@ -250,6 +250,46 @@ jobs:
           mkdir -p release
           cp "$APK" release/Hesabyar_Pro_Offline_v1.11.7.apk
 
+      - name: Prepare emulator smoke test script
+        run: |
+          cat > "$RUNNER_TEMP/hesabyar-emulator-smoke.sh" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          if ! INSTALL_OUTPUT="$(adb install -r "$APK" 2>&1)"; then
+            echo "$INSTALL_OUTPUT"
+            echo "::error::APK installation failed on emulator."
+            echo "APK native libraries:"
+            unzip -Z1 "$APK" | grep '^lib/' || true
+            echo "Emulator ABI:"
+            adb shell getprop ro.product.cpu.abilist
+            exit 1
+          fi
+          echo "$INSTALL_OUTPUT"
+          adb shell pm grant com.example.hesabyarpro android.permission.RECEIVE_SMS
+          adb shell am force-stop com.example.hesabyarpro
+          adb shell monkey -p com.example.hesabyarpro 1
+          sleep 20
+          PID="$(adb shell pidof com.example.hesabyarpro | tr -d '\\r' || true)"
+          if [[ -z "$PID" ]]; then
+            adb logcat -d -t 3000 > "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"
+            echo "::error::Hesabyar process did not remain alive after launch."
+            tail -200 "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"
+            exit 1
+          fi
+          adb emu sms send banksaderat "خريد اينترنتي: 61,020,050- حساب:87002 مانده:893,128,642 1002 - 08:39"
+          sleep 8
+          adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -q 'com.example.hesabyarpro'
+          adb logcat -d -t 5000 > "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"
+          if grep -E 'FATAL EXCEPTION|Process: com.example.hesabyarpro' "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"; then
+            echo "::error::Hesabyar crashed during emulator smoke test."
+            exit 1
+          fi
+          echo "PASS: APK installed, launcher activity stayed alive, and a Saderat SMS was injected."
+          SH
+          chmod +x "$RUNNER_TEMP/hesabyar-emulator-smoke.sh"
+
       - name: Run app on Android Emulator (install, launch, SMS smoke test)
         timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
@@ -260,40 +300,7 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           disable-animations: true
-          script: |
-            set -euo pipefail
-            APK="${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk"
-            adb wait-for-device
-            if ! INSTALL_OUTPUT="$(adb install -r "$APK" 2>&1)"; then
-              echo "$INSTALL_OUTPUT"
-              echo "::error::APK installation failed on emulator."
-              echo "APK native libraries:"
-              unzip -Z1 "$APK" | grep '^lib/' || true
-              echo "Emulator ABI:"
-              adb shell getprop ro.product.cpu.abilist
-              exit 1
-            fi
-            echo "$INSTALL_OUTPUT"
-            adb shell pm grant com.example.hesabyarpro android.permission.RECEIVE_SMS
-            adb shell am force-stop com.example.hesabyarpro
-            adb shell monkey -p com.example.hesabyarpro 1
-            sleep 20
-            PID="$(adb shell pidof com.example.hesabyarpro | tr -d '\\r' || true)"
-            if [[ -z "$PID" ]]; then
-              adb logcat -d -t 3000 > "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"
-              echo "::error::Hesabyar process did not remain alive after launch."
-              tail -200 "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"
-              exit 1
-            fi
-            adb emu sms send banksaderat "خريد اينترنتي: 61,020,050- حساب:87002 مانده:893,128,642 1002 - 08:39"
-            sleep 8
-            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -q 'com.example.hesabyarpro'
-            adb logcat -d -t 5000 > "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"
-            if grep -E 'FATAL EXCEPTION|Process: com.example.hesabyarpro' "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"; then
-              echo "::error::Hesabyar crashed during emulator smoke test."
-              exit 1
-            fi
-            echo "PASS: APK installed, launcher activity stayed alive, and a Saderat SMS was injected."
+          script: bash "$RUNNER_TEMP/hesabyar-emulator-smoke.sh"
 
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
