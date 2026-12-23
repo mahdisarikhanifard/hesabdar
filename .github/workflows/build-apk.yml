@@ -243,11 +243,10 @@ jobs:
           unzip -Z1 "$APK" | grep -Fx 'assets/model-fa/uuid'
           unzip -Z1 "$APK" | grep -Fx 'assets/model-fa/am/final.mdl'
           unzip -Z1 "$APK" | grep -Fx 'assets/model-fa/conf/model.conf'
-          APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer -print -quit)"
-          test -n "$APKANALYZER" && test -x "$APKANALYZER"
-          "$APKANALYZER" manifest application-id "$APK" | grep -Fx 'com.example.hesabyarpro'
-          "$APKANALYZER" manifest version-code "$APK" | grep -Fx '217'
-          "$APKANALYZER" manifest version-name "$APK" | grep -Fx '1.11.7-Pro-SaderatSenderSmsFix'
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          test -x "$AAPT"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\\n' "$BADGING" | grep -F "package: name='com.example.hesabyarpro' versionCode='217' versionName='1.11.7-Pro-SaderatSenderSmsFix'"
           mkdir -p release
           cp "$APK" release/Hesabyar_Pro_Offline_v1.11.7.apk
 
