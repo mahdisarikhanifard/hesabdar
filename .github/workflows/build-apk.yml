@@ -271,7 +271,7 @@ jobs:
           adb shell am force-stop com.example.hesabyarpro
           adb shell monkey -p com.example.hesabyarpro 1
           sleep 20
-          PID="$(adb shell pidof com.example.hesabyarpro | tr -d '\\r' || true)"
+          PID="$(adb shell pidof com.example.hesabyarpro || true)"
           if [[ -z "$PID" ]]; then
             adb logcat -d -t 3000 > "$RUNNER_TEMP/hesabyar-emulator-logcat.txt"
             echo "::error::Hesabyar process did not remain alive after launch."
