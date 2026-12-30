@@ -143,6 +143,19 @@ jobs:
           grep -q 'account_number TEXT' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
 
+      - name: Export patched source for UI and SMS audit
+        if: steps.source.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ditto -c -k --sequesterRsrc --keepParent "$PROJECT_DIR" "$RUNNER_TEMP/hesabyar-patched-source.zip"
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hesabyar-1.11.7-Patched-Source-Audit
+          path: ${{ runner.temp }}/hesabyar-patched-source.zip
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
