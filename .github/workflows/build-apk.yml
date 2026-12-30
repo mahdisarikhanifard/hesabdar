@@ -143,12 +143,15 @@ jobs:
           grep -q 'account_number TEXT' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
 
-      - name: Export patched source for UI and SMS audit
+      - name: Package patched source for UI and SMS audit
         if: steps.source.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
           ditto -c -k --sequesterRsrc --keepParent "$PROJECT_DIR" "$RUNNER_TEMP/hesabyar-patched-source.zip"
+
+      - name: Upload patched source for UI and SMS audit
+        if: steps.source.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: Hesabyar-1.11.7-Patched-Source-Audit
