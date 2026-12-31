@@ -1,4 +1,4 @@
-name: Build Hesabyar Pro Offline 1.11.7 Saderat Sender SMS Fix
+name: Build Hesabyar Pro Offline 1.11.8 Blue Bank Credit Fix
 
 on:
   workflow_dispatch:
@@ -15,6 +15,7 @@ on:
       - "Hesabyar_Pro_Offline_v1.11.3_Source.zip"
       - "patches/bank-cutoff-fix-1.11.4.patch"
       - "patches/saderat-sender-sms-fix-1.11.7.patch"
+      - "patches/blue-bank-credit-notification-1.11.8.patch"
       - ".github/workflows/build-apk.yml"
 
 permissions:
@@ -22,7 +23,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify Hesabyar 1.11.7
+    name: Build and verify Hesabyar 1.11.8
     runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
@@ -121,13 +122,14 @@ jobs:
           p.write_text(s,encoding="utf-8")
           PY
           gpatch -d "$PROJECT" -p1 < "$GITHUB_WORKSPACE/patches/saderat-sender-sms-fix-1.11.7.patch"
+          gpatch -d "$PROJECT" -p1 < "$GITHUB_WORKSPACE/patches/blue-bank-credit-notification-1.11.8.patch"
           python3 - "$PROJECT/app/build.gradle" <<'PY'
           from pathlib import Path
           import sys
           p = Path(sys.argv[1])
           s = p.read_text(encoding="utf-8")
-          s = s.replace("versionCode 216", "versionCode 217")
-          s = s.replace("1.11.6-Pro-MelliYaranehFix", "1.11.7-Pro-SaderatSenderSmsFix")
+          s = s.replace("versionCode 216", "versionCode 218")
+          s = s.replace("1.11.6-Pro-MelliYaranehFix", "1.11.8-Pro-BlueBankCreditFix")
           p.write_text(s, encoding="utf-8")
           PY
           grep -q 'private String canonicalBankImportName(String bank)' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
@@ -138,8 +140,8 @@ jobs:
           sed -n '2500,2785p' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           grep -q "namespace 'com.example.hesabyar'" "$PROJECT/app/build.gradle"
           grep -q "applicationId 'com.example.hesabyarpro'" "$PROJECT/app/build.gradle"
-          grep -q 'versionCode 217' "$PROJECT/app/build.gradle"
-          grep -q "versionName '1.11.7-Pro-SaderatSenderSmsFix'" "$PROJECT/app/build.gradle"
+          grep -q 'versionCode 218' "$PROJECT/app/build.gradle"
+          grep -q "versionName '1.11.8-Pro-BlueBankCreditFix'" "$PROJECT/app/build.gradle"
           grep -q 'account_number TEXT' "$PROJECT/app/src/main/java/com/example/hesabyar/MainActivity.java"
           echo "PROJECT_DIR=$PROJECT" >> "$GITHUB_ENV"
 
@@ -154,7 +156,7 @@ jobs:
         if: steps.source.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: Hesabyar-1.11.7-Patched-Source-Audit
+          name: Hesabyar-1.11.8-Patched-Source-Audit
           path: ${{ runner.temp }}/hesabyar-patched-source.zip
           if-no-files-found: error
           retention-days: 7
@@ -263,9 +265,9 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           test -x "$AAPT"
           BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\\n' "$BADGING" | grep -F "package: name='com.example.hesabyarpro' versionCode='217' versionName='1.11.7-Pro-SaderatSenderSmsFix'"
+          printf '%s\\n' "$BADGING" | grep -F "package: name='com.example.hesabyarpro' versionCode='217' versionName='1.11.8-Pro-BlueBankCreditFix'"
           mkdir -p release
-          cp "$APK" release/Hesabyar_Pro_Offline_v1.11.7.apk
+          cp "$APK" release/Hesabyar_Pro_Offline_v1.11.8.apk
 
       - name: Prepare emulator smoke test script
         run: |
@@ -371,7 +373,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Hesabyar-1.11.7-Emulator-Diagnostics
+          name: Hesabyar-1.11.8-Emulator-Diagnostics
           path: |
             ${{ runner.temp }}/hesabyar-final-window.xml
             ${{ runner.temp }}/hesabyar-final-screen.png
@@ -389,7 +391,7 @@ jobs:
         if: always() && steps.source.outcome == 'success' && steps.build_debug_apk.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: Hesabyar-Pro-Offline-1.11.7-Saderat-Sender-SMS-Fix-APK
-          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.7.apk
+          name: Hesabyar-Pro-Offline-1.11.8-Blue-Bank-Credit-Fix-APK
+          path: ${{ env.PROJECT_DIR }}/release/Hesabyar_Pro_Offline_v1.11.8.apk
           if-no-files-found: error
           retention-days: 30
