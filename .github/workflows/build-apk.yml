@@ -121,8 +121,9 @@ jobs:
           build.write_text(b,encoding="utf-8")
           p.write_text(s,encoding="utf-8")
           PY
-          gpatch -d "$PROJECT" -p1 < "$GITHUB_WORKSPACE/patches/saderat-sender-sms-fix-1.11.7.patch"
+          # Apply Blue Bank changes against the untouched classifier first; the Saderat patch then applies its independent sender-normalization hunk.
           gpatch -d "$PROJECT" -p1 < "$GITHUB_WORKSPACE/patches/blue-bank-credit-notification-1.11.8.patch"
+          gpatch -d "$PROJECT" -p1 < "$GITHUB_WORKSPACE/patches/saderat-sender-sms-fix-1.11.7.patch"
           python3 - "$PROJECT/app/build.gradle" <<'PY'
           from pathlib import Path
           import sys
