@@ -1,1 +1,51 @@
-PATCH_CONTENT_PLACEHOLDER
+--- a/app/src/main/java/com/example/hesabyar/BankMessageClassifier.java
++++ b/app/src/main/java/com/example/hesabyar/BankMessageClassifier.java
+@@ -44,7 +44,8 @@
+         String raw = safe(body);
+         if (raw.isEmpty() || isClearlyNonFinancial(raw)) return false;
+         // Blue app renders its transaction verb and amount on separate notification
+-        // lines. Accept only its distinctive debit + rial amount + balance structure.
++        // lines. Accept debit and credit notifications only when a transaction amount
++        // is tied to the account; never confuse the balance line with that amount.
+         if (isBlueBankNotification(packageName, raw)) return true;
+         if (!isTrustedBankPackage(packageName)) return false;
+         // A bank app notification containing only a balance, amount, card suffix,
+@@ -74,15 +75,19 @@
+         blueIdentity = blueIdentity || n.startsWith("blu") || has(n, "بلوبانک", "بلو بانک");
+         if (!blueIdentity) return false;
+         String digits = toEnglishDigits(raw);
+-        boolean debit = n.contains("برداشت");
+-        boolean debitAmountLine = false;
++        boolean debit = has(n, "برداشت", "خرید", "پرداخت", "کسر");
++        boolean credit = has(n, "واریز", "دریافت", "بستانکار", "افزایش موجودی");
++        if (!debit && !credit) return false;
++        boolean transactionAmountLine = false;
+         for (String line : digits.split("[\\r\\n]+")) {
+-            boolean hasRialAmount = Pattern.compile("(?iu)[0-9][0-9,٬،]*\\s*ریال").matcher(line).find();
+-            boolean refersToAccount = line.contains("حساب شما") || line.contains("از حساب");
+-            if (hasRialAmount && refersToAccount) debitAmountLine = true;
++            String normalizedLine = normalize(line);
++            boolean balanceLine = has(normalizedLine, "موجودی", "مانده", "balance", "availablebalance");
++            boolean hasRialAmount = Pattern.compile("(?iu)[0-9][0-9,٬،.]*\\s*ریال").matcher(line).find();
++            boolean refersToAccount = has(normalizedLine, "حسابشما", "ازحساب", "بهحساب", "حسابتان");
++            if (!balanceLine && hasRialAmount && refersToAccount) transactionAmountLine = true;
+         }
+         boolean balance = Pattern.compile("(?iu)(?:موجودی|مانده)\\s*[:：]?").matcher(digits).find();
+-        return debit && debitAmountLine && balance;
++        return transactionAmountLine && balance;
+     }
+ 
+     private static boolean hasTransactionActionAndAmount(String raw) {
+--- a/tests/BankMessageClassifierTest.java
++++ b/tests/BankMessageClassifierTest.java
+@@ -24,6 +24,10 @@
+         expect(false, BankMessageClassifier.isNotificationCandidate("com.saman.mobile", "تراکنش بانکی\\nمبلغ: 250,000 ریال"), "generic title plus amount on separate line rejected");
+         expect(false, BankMessageClassifier.isNotificationCandidate("com.saman.mobile", "مانده حساب شما 250,000 ریال"), "balance only bank notification rejected");
+         expect(true, BankMessageClassifier.isNotificationCandidate("com.blu.bank", "blu\\nبرداشت پول\\nمهدی عزیز، 2,500,000 ریال از حساب شما پرید.\\nموجودی: 998,219,411 ریال"), "Blue bank multiline debit notification");
++        expect(true, BankMessageClassifier.isNotificationCandidate("com.blu.bank", "blu\\nواریز پول\\nمهدی عزیز، 3,750,000 ریال به حساب شما اضافه شد.\\nموجودی: 1,002,219,411 ریال"), "Blue bank multiline credit/deposit notification");
++        expect(true, BankMessageClassifier.isNotificationCandidate("com.samanpr.blu", "واریز وجه\\nمبلغ 850,000 ریال به حساب شما نشست\\nمانده: 12,450,000 ریال"), "Blue package credit notification without blu title");
++        expect(false, BankMessageClassifier.isNotificationCandidate("com.blu.bank", "blu\\nواریز پول\\nموجودی: 998,219,411 ریال\\n09:47"), "Blue balance-only credit notification rejected");
++        expect(false, BankMessageClassifier.isNotificationCandidate("com.blu.bank", "blu\\nواریز پول\\nمبلغ: 3,750,000 ریال\\nموجودی: 1,002,219,411 ریال"), "Blue credit without account-linked transaction amount rejected");
+         expect(true, BankMessageClassifier.isNotificationCandidate("com.blu.bank", "blu\\nبرداشت پول\\nمهدی عزیز، 2,500,000 ریال از حساب شما پرید.\\nموجودی: 998,219,411 ریال\\n09:47\\n۱۴۰۵/۰۹/۲۶"), "Blue screenshot notification with timestamp and Jalali date");
+         expect(false, BankMessageClassifier.isNotificationCandidate("com.blu.bank", "blu\\nبرداشت پول\\nموجودی: 998,219,411 ریال\\n09:47"), "Blue screenshot balance is not mistaken for debit amount");
+         expect(false, BankMessageClassifier.isNotificationCandidate("com.blu.bank", "blu\\nموجودی: 998,219,411 ریال"), "Blue balance-only notification rejected");
