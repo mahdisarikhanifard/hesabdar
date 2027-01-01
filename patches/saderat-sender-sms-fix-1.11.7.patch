@@ -1,15 +1,3 @@
---- a/app/src/main/java/com/example/hesabyar/BankMessageClassifier.java
-+++ b/app/src/main/java/com/example/hesabyar/BankMessageClassifier.java
-@@ -91,7 +91,8 @@
-         for (String line : lines) {
-             // Action and amount must occur in the same notification/SMS line. This
-             // prevents a title like "تراکنش" plus an unrelated card/date number below.
--            if (STRONG_TRANSACTION_ACTION.matcher(line).find() && AMOUNT.matcher(line).find()) return true;
-+            String actionLine = line.replace('ي', 'ی').replace('ك', 'ک').replace('ۀ', 'ه').replace('ة', 'ه');
-+            if (STRONG_TRANSACTION_ACTION.matcher(actionLine).find() && AMOUNT.matcher(line).find()) return true;
-         }
-         return false;
-     }
 --- a/app/src/main/java/com/example/hesabyar/MainActivity.java
 +++ b/app/src/main/java/com/example/hesabyar/MainActivity.java
 @@ -2536,8 +2536,8 @@
