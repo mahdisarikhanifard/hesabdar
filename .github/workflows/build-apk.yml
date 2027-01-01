@@ -130,7 +130,7 @@ jobs:
           p = Path(sys.argv[1])
           s = p.read_text(encoding="utf-8")
           old = "if (STRONG_TRANSACTION_ACTION.matcher(line).find() && AMOUNT.matcher(line).find()) return true;"
-          new = "String actionLine = line.replace('ي', 'ی').replace('ك', 'ک').replace('ۀ', 'ه').replace('ة', 'ه');\\n            if (STRONG_TRANSACTION_ACTION.matcher(actionLine).find() && AMOUNT.matcher(line).find()) return true;"
+          new = "String actionLine = line.replace('ي', 'ی').replace('ك', 'ک').replace('ۀ', 'ه').replace('ة', 'ه');\n            if (STRONG_TRANSACTION_ACTION.matcher(actionLine).find() && AMOUNT.matcher(line).find()) return true;"
           if old in s:
               s = s.replace(old, new, 1)
           elif new not in s:
